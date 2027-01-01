@@ -242,6 +242,11 @@ builder.Services.AddSingleton<Skinora.Marketplace.Application.Listings.IMarketpl
 // T186 — results of the marketplace's Steam reads, by operation.
 builder.Services.AddSingleton<Skinora.Marketplace.Application.SteamReads.IMarketplaceSteamReadObserver,
     Skinora.API.Monitoring.PrometheusMarketplaceSteamReadObserver>();
+// T194 — orders closed before the approval, by reason; what stops their clock.
+builder.Services.AddSingleton<Skinora.Marketplace.Application.Orders.IOrderClosingObserver,
+    Skinora.API.Monitoring.PrometheusOrderClosingObserver>();
+builder.Services.AddScoped<Skinora.Marketplace.Application.Orders.IPlatformStops,
+    Skinora.API.Monitoring.PlatformStopsReader>();
 
 // T82 — Admin sanctions list management (07 §9.23–§9.25 AD22/AD23/AD24,
 // 02 §21.1, 03 §11a.3). Cross-module orchestrator (Skinora.API/Services/

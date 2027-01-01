@@ -34,16 +34,8 @@ public sealed class NextOfferFinder
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(gone);
-        ArgumentNullException.ThrowIfNull(buyer);
-        if (buyer.Blockers(terms.Now).Any()) return null;
-
         terms = Reachable(terms, _networks);
-        var buyerId = buyer.User.Id;
-        var waitedFor = buyer.Waiting.Select(o => o.SellerId).Distinct()
-            .Where(sellerId => buyer.BlockerWith(sellerId) is not null).ToList();
-        var offers = _publication.PublishedListings(terms).Where(o =>
-            o.Listing.ProductId == gone.ProductId && o.Listing.Id != gone.Id
-            && o.Listing.SellerId != buyerId && !waitedFor.Contains(o.Listing.SellerId));
+        if (Offers(gone.ProductId, gone.Id, buyer, terms) is not { } offers) return null;
         var offer = await MarketplaceBrowseService
             .Order(offers.Select(MarketplaceBrowseService.Scored(terms)), OfferSort.Price)
             .Select(MarketplaceBrowseService.ToRow)
@@ -67,6 +59,33 @@ public sealed class NextOfferFinder
             offer.Id, MarketPrice.Format(offer.Price), MarketPrice.Format(total.Value),
             MarketPrice.Format(offer.Price - gone.Price), MarketplaceBrowseService.WithoutTrailingZeros(offer.Wear),
             MarketplaceBrowseService.Summary(offer));
+    }
+
+    /// <summary>
+    /// T194 — only the price of that offer, for the notice of a closed order. Asks nothing but
+    /// the database, so it may be called inside a transaction.
+    /// </summary>
+    /// <param name="exceptSeller">A seller who is about to be hidden.</param>
+    public async Task<decimal?> FindPriceAsync(
+        Guid productId, Guid goneListingId, Guid? exceptSeller, BuyerStanding buyer, MarketplaceTerms terms,
+        CancellationToken cancellationToken) =>
+        Offers(productId, goneListingId, buyer, Reachable(terms, _networks)) is not { } offers
+            ? null
+            : await offers.Where(o => exceptSeller == null || o.Listing.SellerId != exceptSeller)
+                .MinAsync(o => (decimal?)o.Listing.Price, cancellationToken);
+
+    /// <summary>What this buyer could order instead; null when nothing at all.</summary>
+    private IQueryable<PublishedListing>? Offers(
+        Guid productId, Guid goneListingId, BuyerStanding buyer, MarketplaceTerms terms)
+    {
+        ArgumentNullException.ThrowIfNull(buyer);
+        if (buyer.Blockers(terms.Now).Any()) return null;
+        var buyerId = buyer.User.Id;
+        var waitedFor = buyer.Waiting.Select(o => o.SellerId).Distinct()
+            .Where(sellerId => buyer.BlockerWith(sellerId) is not null).ToList();
+        return _publication.PublishedListings(terms).Where(o =>
+            o.Listing.ProductId == productId && o.Listing.Id != goneListingId
+            && o.Listing.SellerId != buyerId && !waitedFor.Contains(o.Listing.SellerId));
     }
 
     /// <summary>

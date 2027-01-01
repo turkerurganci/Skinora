@@ -1,7 +1,10 @@
+using System.Data.Common;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Domain.Entities;
+using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Account;
@@ -274,6 +277,43 @@ public class AccountClosingTests : TwoChannelTestBase
 
         Assert.IsType<AccountDeactivateOutcome.Success>(await DeactivateAccountAsync(services, Buyer.Id));
         Assert.IsType<AccountDeleteOutcome.Success>(await DeleteAccountAsync(services, Seller.Id));
+    }
+
+    /// <summary>
+    /// T194 (05 §12.5) — the first look at the marketplace row waits for whoever holds it, so it
+    /// can be a deadlock's victim; the marketplace added it, so closing an account does not fail on it.
+    /// </summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(DeadlockRetry.MaxRetries, true)]
+    [InlineData(DeadlockRetry.MaxRetries, false)]
+    public async Task A_Deadlock_At_The_First_Look_Does_Not_Stop_The_Closing(int deadlocks, bool deletes)
+    {
+        var victim = new FirstLookVictim(deadlocks);
+        await using var services = Services(null, victim);
+
+        if (deletes) Assert.IsType<AccountDeleteOutcome.Success>(await DeleteAccountAsync(services, Seller.Id));
+        else Assert.IsType<AccountDeactivateOutcome.Success>(await DeactivateAccountAsync(services, Seller.Id));
+
+        Assert.Equal(0, victim.Left);
+    }
+
+    /// <summary>The reads of the account's marketplace row before the lock fail, so many times.</summary>
+    private sealed class FirstLookVictim(int times) : DbCommandInterceptor
+    {
+        public int Left { get; private set; } = times;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (Left == 0 || command.Transaction is not null
+                || !command.CommandText.Contains("FROM [MarketplaceAccounts]", StringComparison.Ordinal))
+                return ValueTask.FromResult(result);
+            Left--;
+            throw VictimAt.Error();
+        }
     }
 
     private sealed class FailingErasure(AppDbContext db, List<string> steps) : IMarketplaceAccountLifecycle

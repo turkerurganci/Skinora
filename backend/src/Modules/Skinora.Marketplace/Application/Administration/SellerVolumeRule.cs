@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Skinora.Marketplace.Application.Listings;
+using Skinora.Marketplace.Application.Orders;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Platform.Application.Settings;
 using Skinora.Platform.Domain.Entities;
@@ -25,10 +26,7 @@ public interface ISellerVolumeRule
     /// <b>commits</b> all the same: the review is in that transaction.
     /// </summary>
     /// <returns>True when the seller is under review, also when an earlier review is why.</returns>
-    /// <remarks>
-    /// Closing the orders that wait for the seller (<c>SELLER_UNDER_REVIEW</c>) is not done
-    /// here; the task that closes orders adds it to the same transaction (T194).
-    /// </remarks>
+    /// <remarks>The orders that wait for the seller close in the same transaction (<c>SELLER_UNDER_REVIEW</c>, T194).</remarks>
     Task<bool> StopSellerOverLimitAsync(Guid sellerId, DateTime nowUtc, CancellationToken cancellationToken);
 
     /// <summary>The thresholds and the period, from the settings.</summary>
@@ -60,12 +58,15 @@ public sealed class SellerVolumeRule : ISellerVolumeRule
     private readonly AppDbContext _db;
     private readonly IOutboxService _outbox;
     private readonly ListingsHiddenNotices _notices;
+    private readonly OrderClosings _closings;
 
-    public SellerVolumeRule(AppDbContext db, IOutboxService outbox, ListingsHiddenNotices notices)
+    public SellerVolumeRule(
+        AppDbContext db, IOutboxService outbox, ListingsHiddenNotices notices, OrderClosings closings)
     {
         _db = db;
         _outbox = outbox;
         _notices = notices;
+        _closings = closings;
     }
 
     public async Task<bool> StopSellerOverLimitAsync(
@@ -101,14 +102,19 @@ public sealed class SellerVolumeRule : ISellerVolumeRule
             new MarketplaceReviewOpenedEvent(
                 Guid.NewGuid(), review.Id, null, sellerId, null, review.Reasons, nowUtc),
             cancellationToken);
-        await _notices.AnnounceAsync(
-            sellerId, MarketplaceListingsHiddenReason.SELLER_REVIEW, null, nowUtc, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await _db.Set<MarketplaceAccount>()
             .Where(a => a.UserId == sellerId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(a => a.ActiveSellerReviewId, review.Id)
                 .SetProperty(a => a.UpdatedAt, nowUtc), cancellationToken);
+        // The stamp is written: their listings come back hidden. The seller is told after
+        // that, also when all the listings were reserved.
+        await _closings.CloseAllOfSellerAsync(
+            sellerId, MarketplaceOrderCloseReason.SELLER_UNDER_REVIEW, nowUtc, cancellationToken);
+        await _notices.AnnounceAsync(
+            sellerId, MarketplaceListingsHiddenReason.SELLER_REVIEW, null, nowUtc, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
 

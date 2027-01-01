@@ -2551,7 +2551,7 @@ groups:
 
   # ===========================================================================
   # T223 — the background jobs that keep themselves alive (outbox dispatcher,
-  # payment deadline scanner, heartbeat) and Hangfire's own schedulers. Every
+  # payment deadline scanner, heartbeat, marketplace order deadlines) and Hangfire's own schedulers. Every
   # rule is a money alarm: without the outbox a confirmed payment moves no
   # transaction, without the scanner no deadline ends. None of the path to the
   # operator goes through the outbox or a Hangfire job: the backend's keeper
@@ -2608,9 +2608,10 @@ groups:
             içinde yeniden başlatır. Alarm, bekçinin de başaramadığını gösterir. İşe göre
             sonuç: outbox-dispatcher durduysa kesinleşen ödeme işlemi ilerletmez, bildirim
             çıkmaz; deadline-scanner durduysa süresi dolan işlem kapanmaz; heartbeat
-            durduysa yeniden başlatma sonrası süre telafisi yanlış hesaplanır. Üçü birden
-            geldiyse veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (üç değeri de o
-            yazar); backend durursa bu alarm değil backend-down çalar. Adımlar:
+            durduysa yeniden başlatma sonrası süre telafisi yanlış hesaplanır;
+            marketplace-order-deadline durduysa onaylanmayan pazar yeri siparişi kapanmaz.
+            Hepsi birden geldiyse veritabanına ulaşılamıyor ya da bekçinin kendisi durdu
+            (hepsinin değerini o yazar); backend durursa bu alarm değil backend-down çalar. Adımlar:
             DEPLOY_RUNBOOK §R.
 
       # A row is PENDING only until the dispatcher first reads it (a failed one

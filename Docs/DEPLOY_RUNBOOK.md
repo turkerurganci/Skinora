@@ -2422,7 +2422,7 @@ Ayrıntı: [TELEGRAM_SETUP.md](INTEGRATION_RUNBOOKS/TELEGRAM_SETUP.md). **Tek bo
 | `deposit-refund-daily-limit-held` — depozitten iade ağın 24 saatlik tavanına takıldı, bekliyor (T169a, §M.4) | gönderim işi, `skinora_backend_deposit_refund_limit_held_rows{network}` | Grafana (uyarı, **para** — T165 kapanışında main birleştirilirken etiketlendi): bekleme başlayınca bir kez, 4 sa'te bir hatırlatma, iade çıkınca "resolved" + her admin'e `ADMIN_PAYMENT_FAILURE` (`DEPOSIT_REFUND_DAILY_LIMIT`; panel + admin kanalları). Admin tüketicisi bilinçli olarak **para alarmı gözlemcisiz**: operatöre giden yol bu kural, gözlemci aynı beklemeyi `admin-money-alarm-raised` olarak ikinci kez duyururdu |
 | `outbound-destination-sanctioned` — çıkmayı bekleyen ödeme/iadenin alıcı adresi yaptırım listesinde (T177, §M.5) | gönderim işi, `skinora_backend_outbound_sanctioned_destination{network,type,row}` | Grafana (uyarı, para): satır başına bir alarm (aynı satır yeni alarm açmaz), 4 sa'te bir hatırlatma, satır gidince ya da adres listeden çıkınca "resolved" |
 | `outbound-dispatch-paused` — gönderim durdurma anahtarı 30 dk'dır açık ya da satırı yok; hiçbir ödeme/iade/sweep gitmiyor (T172a, §N.8) | gönderim işi, `skinora_backend_outbound_dispatch_paused` | Grafana (uyarı, **para** — T172a düzeltme turunda main birleştirilirken etiketlendi): 30 dk sonra bir kez, 4 sa'te bir hatırlatma, anahtar `false` olunca "resolved" |
-| `job-chain-stopped`, `outbox-not-draining`, `job-scheduler-stalled` — outbox dağıtıcısı, süre tarayıcısı ya da heartbeat durdu; olay kuyruğu ilerlemiyor; Hangfire vakti gelen işi kuyruğa koymuyor (T223, §R) | backend'in bekçi döngüsü, `skinora_backend_job_chain_last_run_timestamp_seconds{chain}`, `skinora_backend_outbox_oldest_pending_timestamp_seconds`, `skinora_backend_job_scheduler_stalled{scheduler}` | Grafana (kritik, **para**): 5 dk eşik + bekleme, 4 sa'te bir hatırlatma, düzelince "resolved". Backend'in admin bildirimi yoktur: o yol outbox'tan geçer, outbox ölüyken ulaşmaz |
+| `job-chain-stopped`, `outbox-not-draining`, `job-scheduler-stalled` — outbox dağıtıcısı, süre tarayıcısı, heartbeat ya da pazar yeri siparişlerinin süre işi durdu; olay kuyruğu ilerlemiyor; Hangfire vakti gelen işi kuyruğa koymuyor (T223, §R) | backend'in bekçi döngüsü, `skinora_backend_job_chain_last_run_timestamp_seconds{chain}`, `skinora_backend_outbox_oldest_pending_timestamp_seconds`, `skinora_backend_job_scheduler_stalled{scheduler}` | Grafana (kritik, **para**): 5 dk eşik + bekleme, 4 sa'te bir hatırlatma, düzelince "resolved". Backend'in admin bildirimi yoktur: o yol outbox'tan geçer, outbox ölüyken ulaşmaz |
 | `tron-deposit-refund-limit-refused`, `ethereum-deposit-refund-limit-refused` — imza servisi depozitten iadeyi kendi 24 saatlik tavanında reddetti, satır bekliyor (T172b, §D "Depozitten iade tavanı — imza servisi") | TRON / Ethereum servisi, `…_deposit_refund_limit_refusals_total{reason}` | Grafana (kritik, **para** — T172b'de main T165 birleştirilirken etiketlendi). Backend tavanı önce tuttuğu için olağan durumda çalmaz; çalarsa AD42 ile serbest bırakılmış/tavandan büyük iade (tek seferlik izin gerekir) ya da backend ile servisin ayrışması |
 | Zincir / sağlayıcı / Ethereum günlüğü / mutabakat / yakıt / ücret kuralları (T151–T160b; 23 kural) | servis + backend metrikleri | Grafana (para) |
 | `notification-channel-misconfigured`, `notification-delivery-exhausted` | backend | Grafana (uyarı, para değil) — kanalın kendisi bozuksa |
@@ -2811,13 +2811,13 @@ $TRIAL run --rm --no-deps --name skinora-o3 -v /home/skinora/measurements:/out \
 
 ## R. Duran arka plan işi — iş zinciri (T223, ⚠ PARA)
 
-Üç iş kendini her turda yeniden kurar: `outbox-dispatcher` (5 sn; ödeme olayları ve bildirimler), `deadline-scanner` (30 sn; süresi dolan işlemler), `heartbeat` (30 sn; yeniden başlatmada süre telafisi). Hangfire'ın zamanlayıcısı bir veritabanı kopmasında bu işleri kuyruğa koyamayabilir (09 §13.4). Backend'in bekçisi onları kendiliğinden geri getirir; bu bölüm, bekçi de yetmediğinde ya da **T223 kurulmamış bir sürüm** çalışırken içindir.
+Dört iş kendini her turda yeniden kurar: `outbox-dispatcher` (5 sn; ödeme olayları ve bildirimler), `deadline-scanner` (30 sn; süresi dolan işlemler), `heartbeat` (30 sn; yeniden başlatmada süre telafisi), `marketplace-order-deadline` (30 sn; onay bekleyen pazar yeri siparişleri, T194). Hangfire'ın zamanlayıcısı bir veritabanı kopmasında bu işleri kuyruğa koyamayabilir (09 §13.4). Backend'in bekçisi onları kendiliğinden geri getirir; bu bölüm, bekçi de yetmediğinde ya da **T223 kurulmamış bir sürüm** çalışırken içindir.
 
 ### R.1 Alarm geldiyse
 
 | Alarm | Ne demek | Ne yapılır |
 |---|---|---|
-| `job-chain-stopped` (`chain`) | Zincir 5 dakikadır çalışmadı; bekçi 2. dakikada yeniden başlatmayı denedi | R.2 sorguları. Üç zincir birden: veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (üç değeri de o yazar); önce veritabanına bakın. Backend durduysa bu alarm değil `backend-down` çalar: ölçümler kaybolur. Tek zincir: Hangfire panosunda o iş `Processing`'de mi takılı; değilse backend'i yeniden başlatın. Süre tarayıcısının tek turu 5 dakikayı aşarsa da çalar, tur bitince kapanır |
+| `job-chain-stopped` (`chain`) | Zincir 5 dakikadır çalışmadı; bekçi 2. dakikada yeniden başlatmayı denedi | R.2 sorguları. Bütün zincirler birden: veritabanına ulaşılamıyor ya da bekçinin kendisi durdu (hepsinin değerini o yazar); önce veritabanına bakın. Backend durduysa bu alarm değil `backend-down` çalar: ölçümler kaybolur. Tek zincir: Hangfire panosunda o iş `Processing`'de mi takılı; değilse backend'i yeniden başlatın. Süre tarayıcısının tek turu 5 dakikayı aşarsa da çalar, tur bitince kapanır |
 | `outbox-not-draining` | İşlenmemiş en eski olay 5 dakikadan eski | `job-chain-stopped` da varsa kök neden odur. Yoksa dağıtıcı çalışıyor ama kendi kilidini alamıyor: R.3, kilit adı `outbox-dispatcher` (bu kilit için bekleme süresi farklıdır). Uzun bir kesintiden sonra birikmiş kuyruk erirken de bir kez çalabilir |
 | `job-scheduler-stalled` (`scheduler`) | Hangfire vakti gelen işleri kuyruğa koymuyor | `delayed`: bekçi işleri 20–30 sn geç koyar, sistem çalışır; R.3 ile kilidi açın. **`recurring`: ödeme gönderimi, teslim doğrulaması ve mutabakat duruyor, bekçi bunları kurtarmaz**; R.3 hemen |
 
@@ -2834,12 +2834,13 @@ FROM OutboxMessages WHERE Status = 'PENDING';
 -- 3) Vakti geçtiği hâlde kuyruğa girmemiş gecikmeli işler; sağlıklı sistemde 0.
 SELECT COUNT(*) AS Overdue FROM HangFire.[Set]
 WHERE [Key] = 'schedule' AND Score < DATEDIFF(SECOND, '1970-01-01', GETUTCDATE()) - 30;
--- 4) Üç zincirin canlı halkası; bir iş hiç görünmüyorsa zinciri ölü. T223'süz sürümde
+-- 4) Zincirlerin canlı halkası (pazar yeri siparişlerininki T194'ten beri); bir iş hiç görünmüyorsa zinciri ölü. T223'süz sürümde
 --    yeniden başlatma sayısı kadar fazlası olabilir.
 SELECT COALESCE(JSON_VALUE(InvocationData, '$.t'), JSON_VALUE(InvocationData, '$.Type')) AS Job, StateName, COUNT(*) AS Links
 FROM HangFire.Job
 WHERE StateName IN ('Scheduled', 'Enqueued', 'Processing')
-  AND (InvocationData LIKE '%IOutboxDispatcher%' OR InvocationData LIKE '%IDeadlineScannerJob%' OR InvocationData LIKE '%IHeartbeatJob%')
+  AND (InvocationData LIKE '%IOutboxDispatcher%' OR InvocationData LIKE '%IDeadlineScannerJob%' OR InvocationData LIKE '%IHeartbeatJob%'
+       OR InvocationData LIKE '%IMarketplaceOrderDeadlineJob%')
 GROUP BY COALESCE(JSON_VALUE(InvocationData, '$.t'), JSON_VALUE(InvocationData, '$.Type')), StateName;
 ```
 
