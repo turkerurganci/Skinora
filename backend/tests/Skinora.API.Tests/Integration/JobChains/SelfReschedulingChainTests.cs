@@ -200,6 +200,32 @@ public sealed class SelfReschedulingChainTests : IntegrationTestBase
         await first.WaitForOneChainAsync(typeof(IHeartbeatJob));
     }
 
+    /// <summary>
+    /// T231 — the failure message of the tests above names the links that are still
+    /// alive first, even when more than 30 newer ones have ended since.
+    /// </summary>
+    [Fact]
+    public async Task TheFailureMessage_StartsWithTheLiveLinks()
+    {
+        await using var host = new JobChainHost(ConnectionString);
+        var fetched = host.Client.Enqueue<IHeartbeatJob>(j => j.TickAsync());
+        using var connection = host.Storage.GetConnection();
+        using var work = connection.FetchNextJob(["default"], CancellationToken.None);
+        Assert.Equal(fetched, work.JobId);
+        var queued = host.Client.Enqueue<IHeartbeatJob>(j => j.TickAsync());
+        var scheduled = host.Client.Schedule<IHeartbeatJob>(j => j.TickAsync(), TimeSpan.FromDays(1));
+        for (var i = 0; i < 31; i++)
+            host.Client.Delete(host.Client.Schedule<IHeartbeatJob>(j => j.TickAsync(), TimeSpan.FromDays(1)));
+
+        var lines = (await host.HistoryAsync(typeof(IHeartbeatJob))).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(3 + 30, lines.Length);
+        Assert.Matches($@"^  LIVE link {fetched}, .*Enqueued, queue: fetched \d\d:", lines[0]);
+        Assert.Matches($"^  LIVE link {queued}, .*Enqueued, queue: not fetched: ", lines[1]);
+        Assert.Matches($"^  LIVE link {scheduled}, .*Scheduled, queue: no row: ", lines[2]);
+        Assert.All(lines[3..], l => Assert.Matches("^  link .*Deleted", l));
+    }
+
     /// <summary>What the first start after this change finds: links without a number, one per earlier start.</summary>
     [Fact]
     public async Task LinksLeftByTheOldCode_EndInOneChain()

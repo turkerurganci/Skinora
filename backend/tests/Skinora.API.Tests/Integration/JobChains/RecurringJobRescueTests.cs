@@ -35,11 +35,16 @@ public sealed class RecurringJobRescueTests : IntegrationTestBase
     private const string Never = "0 0 31 2 *";
 
     private readonly Runs _runs = new();
+    private readonly List<JobChainHost> _hosts = [];
 
     static RecurringJobRescueTests() => NetworkDimensionTestSupport.RegisterAllModules();
 
-    private JobChainHost NewHost(JobChainKeeperOptions? options = null, IJobFilterProvider? filters = null) =>
-        new(ConnectionString, filters, s => s.AddSingleton(_runs), options);
+    private JobChainHost NewHost(JobChainKeeperOptions? options = null, IJobFilterProvider? filters = null)
+    {
+        var host = new JobChainHost(ConnectionString, filters, s => s.AddSingleton(_runs), options);
+        _hosts.Add(host);
+        return host;
+    }
 
     private static void Register(JobChainHost host, string cron, string name = Name) =>
         new RecurringJobManager(host.Storage).AddOrUpdate<CountedJob>(name, j => j.Run(name), cron);
@@ -341,7 +346,19 @@ public sealed class RecurringJobRescueTests : IntegrationTestBase
     {
         var target = _runs.Count + more;
         return JobChainHost.WaitUntilAsync(
-            () => Task.FromResult(_runs.Count >= target), TimeSpan.FromSeconds(90), $"the job did not run {more} more time(s)");
+            () => Task.FromResult(_runs.Count >= target), TimeSpan.FromSeconds(90), $"the job did not run {more} more time(s)",
+            () => WhyAsync(target));
+    }
+
+    /// <summary>T231 — was the job not queued, or did no worker take it? All that the database and the keepers know.</summary>
+    private async Task<string> WhyAsync(int target)
+    {
+        var keepers = _hosts.Select((h, i) =>
+            $"\n  host {i + 1}: RecurringClosed [{string.Join(", ", h.Observed.RecurringClosed)}], "
+            + $"RecurringReopened {h.Observed.RecurringReopened}, RecurringQueued {h.Observed.RecurringQueued}");
+        return $"\n  {_runs.Count} run(s) ended, {target} expected{string.Concat(keepers)}"
+            + await _hosts[0].RecurringJobReportAsync(Name)
+            + $"\n  jobs:{await _hosts[0].HistoryAsync(typeof(CountedJob), newestLinks: 1000)}";
     }
 
     /// <summary>The scheduler of this host cannot create the job.</summary>
