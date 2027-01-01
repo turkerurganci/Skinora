@@ -1867,6 +1867,7 @@
         "WALLET_COOLDOWN_ACTIVE": "Your refund address was changed recently. Please wait for the cooldown to end.",
         "STEAM_ID_MISMATCH": "This transaction was created for a different Steam account.",
         "ALREADY_ACCEPTED": "This transaction has already been accepted.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "The transaction's status has changed. Refresh the page.",
         "INVALID_STATE_TRANSITION": "This transaction can no longer be accepted.",
         "BUYER_NOT_FOUND": "Your account could not be matched as the buyer. Please contact support.",
         "VALIDATION_ERROR": "The submitted data is invalid. Please check the address.",
@@ -2029,6 +2030,7 @@
       "cancelErrors": {
         "generic": "Could not cancel the transaction. Please try again.",
         "PAYMENT_ALREADY_SENT": "Payment has already been sent — this transaction can no longer be cancelled.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "The transaction's status has changed. Refresh the page.",
         "INVALID_STATE_TRANSITION": "This transaction can no longer be cancelled.",
         "NOT_A_PARTY": "You are not a party to this transaction.",
         "VALIDATION_ERROR": "The cancellation reason is invalid. Please provide more detail."

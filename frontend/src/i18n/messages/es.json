@@ -1867,6 +1867,7 @@
         "WALLET_COOLDOWN_ACTIVE": "Cambiaste tu dirección de reembolso recientemente. Espera a que termine el periodo.",
         "STEAM_ID_MISMATCH": "Esta transacción se creó para otra cuenta de Steam.",
         "ALREADY_ACCEPTED": "Esta transacción ya fue aceptada.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "El estado de la transacción ha cambiado. Actualiza la página.",
         "INVALID_STATE_TRANSITION": "Esta transacción ya no se puede aceptar.",
         "BUYER_NOT_FOUND": "Tu cuenta no coincide como comprador. Contacta con soporte.",
         "VALIDATION_ERROR": "Los datos enviados son inválidos. Comprueba la dirección.",
@@ -2029,6 +2030,7 @@
       "cancelErrors": {
         "generic": "No se pudo cancelar la transacción. Inténtalo de nuevo.",
         "PAYMENT_ALREADY_SENT": "El pago ya fue enviado — esta transacción ya no puede cancelarse.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "El estado de la transacción ha cambiado. Actualiza la página.",
         "INVALID_STATE_TRANSITION": "Esta transacción ya no se puede cancelar.",
         "NOT_A_PARTY": "No formas parte de esta transacción.",
         "VALIDATION_ERROR": "El motivo de cancelación es inválido. Proporciona más detalle."

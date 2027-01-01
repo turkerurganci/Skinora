@@ -1867,6 +1867,7 @@
         "WALLET_COOLDOWN_ACTIVE": "İade adresiniz yakın zamanda değiştirildi. Bekleme süresinin bitmesini bekleyin.",
         "STEAM_ID_MISMATCH": "Bu işlem başka bir Steam hesabı için oluşturulmuş.",
         "ALREADY_ACCEPTED": "Bu işlem zaten kabul edildi.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "İşlemin durumu değişti. Sayfayı yenileyin.",
         "INVALID_STATE_TRANSITION": "Bu işlem artık kabul edilemez.",
         "BUYER_NOT_FOUND": "Hesabınız alıcı olarak eşleşmedi. Lütfen destek ekibiyle iletişime geçin.",
         "VALIDATION_ERROR": "Gönderilen veri geçersiz. Lütfen adresi kontrol edin.",
@@ -2029,6 +2030,7 @@
       "cancelErrors": {
         "generic": "İşlem iptal edilemedi. Lütfen tekrar deneyin.",
         "PAYMENT_ALREADY_SENT": "Ödeme gönderildiği için bu işlem artık iptal edilemez.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "İşlemin durumu değişti. Sayfayı yenileyin.",
         "INVALID_STATE_TRANSITION": "Bu işlem artık iptal edilemez.",
         "NOT_A_PARTY": "Bu işlemin tarafı değilsiniz.",
         "VALIDATION_ERROR": "İptal sebebi geçersiz. Lütfen daha açıklayıcı yazın."

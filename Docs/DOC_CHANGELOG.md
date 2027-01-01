@@ -376,6 +376,7 @@
 
 ## 07_API_DESIGN.md
 
+2027-01-02 (**T231 — aynı anda iptal ve kabul, v4.71:** §7.6 ve §7.7'ye 409 `TRANSACTION_CHANGED_CONCURRENTLY` eklendi; kaybeden taraf önceden 500 alıyordu. Yeni uç ve alan yok.)
 2027-01-01 (**T228 — (⚠ PARA), v4.70:** yeni hata kodu 503 `INVENTORY_INCOMPLETE` (§6.1, §7.2, §7.6a): Steam satıcının listesini eksik gönderdi.)
 
 2027-01-01 (**T229 (⚠ PARA görünürlüğü), v4.69:** §7.5 `cancelInfo`'ya `refundStatus` (`NOT_OPENED`, `PENDING`, `CONFIRMED`, `FAILED`); `paymentRefunded` ödemenin gelmiş olmasına değil iadenin kesinleşmesine bakar. İptal uçlarının cevabı değişmedi.)

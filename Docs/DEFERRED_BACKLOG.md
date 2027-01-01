@@ -4,7 +4,7 @@
 >
 > **Oluşturulma:** 2026-06-13 · iki-turlu çok-ajanlı kaynak taraması (status doc + 115 task report + repo/auto memory + backend/frontend kod + sidecar + discovery docs + gate-check/audit/GPT-review raporları). Her kalem kod veya rapor kanıtıyla doğrulandı.
 >
-> **Durum (2027-01-02, T231 son notlar; dal `task/T231-son-notlar`):** **108 aktif / 222 çözülmüş** (dosyanın kendi `awk`'iyle). Yeni ⚪ satır §16'da: `RefundedBadgeInListsSaysDone`. Kapanan satır yok. **Açık 🔴 YOK.**
+> **Durum (2027-01-02, T231 son notlar; dal `task/T231-son-notlar`):** **109 aktif / 222 çözülmüş** (dosyanın kendi `awk`'iyle). İki yeni ⚪ satır §16'da: `RefundedBadgeInListsSaysDone`, `EscalateWithoutActiveAdminSaysGenericError`. Kapanan satır yok. **Açık 🔴 YOK.**
 >
 > **Durum (2027-01-01, T228 envanter okuma ve T227 notları; dal `task/T228-envanter-okuma`; ⚠ PARA):** **107 aktif / 222 çözülmüş** (dosyanın kendi `awk`'iyle; T226 ile birlikte). Dört satır kapandı (§16): `InventoryDescriptionOnlyOnEarlierPage`, `LaterPageZeroTotalEmptiesInventory` (pazar yeri kolunda açılmıştı, burada kapalı eklendi), `UnreadableSellerHoldsPaymentSilently` ve `EmptyLookingInventoryAnswers` (ikisi bu görevde açılıp kapandı). Üç yeni satır: `ShortInventoryListBlocksPrivateSale` 🟡 (satış kapalı kalır), `PartnerInventoryHasNoTotal` 🟡, `BuyerNotToldSellerUnreadable` ⚪. **Açık 🔴 YOK.**
 >
@@ -960,6 +960,7 @@ P2P pivotu sırasında bilinçli olarak kapsam dışında bırakılan kalemler (
 | ⚪ | TosVersionNotPassedToBuild 🆕 | **`NEXT_PUBLIC_TOS_VERSION` frontend derlemesine geçirilmiyor.** Kullanıcıya sözleşmeyi yeniden onaylatan tek değer budur; `.env`'e yazmak etkisizdir, hep `1.0` kalır. Hukuk metni yayınlanırken (DEPLOY_RUNBOOK §O.3) sürüm yükseltilecekse önce `frontend/Dockerfile` ve `docker-compose.yml`'e derleme değeri eklenmeli | bug | T229 |
 | ⚪ | SettingDescriptionsPartlyStale 🆕 | **Birkaç ayarın açıklaması bugünkü kuralı eksik anlatır (admin panelinde görünür; değerler doğru).** Seed satırları 50, 64, 68, 70 (T160b'den önceki kesinti anlatımı) ve 72 (bekleme alarmı iadeyi saymıyor gibi yazar). **Yapılacak:** tek geçişte metin düzeltmesi | copy | T229 |
 | ⚪ | RefundedBadgeInListsSaysDone 🆕 | **Listelerde ve yönetici ekranlarında `REFUNDED` rozeti, iade zincirde kesinleşmeden de "iade edildi" der.** İşlem sayfasının rozeti T231'de düzeldi; liste uçları ve yönetici ayrıntısı `refundStatus` taşımaz. Para etkilenmez, satıra girilince doğru hâl görünür. **Yapılacak:** uçlara `refundStatus` eklenir, rozet aynı kuralla yazılır | copy | T231 |
+| ⚪ | EscalateWithoutActiveAdminSaysGenericError 🆕 | **Etkin yönetici yokken ödeme sorununu yükselten satıcı genel hata (500) alır** (`PayoutIssueService`). Kayıt geri alınır, alarm çalar, satıcı sonra yeniden deneyebilir; ama sorunu kayboldu sanabilir. Para etkilenmez. **Yapılacak:** "şu an iletilemedi, sonra yeniden deneyin" diyen ayrı hata kodu ve dört dilde metin | copy | T228 doğrulaması |
 
 ## Ek — Zaten çözülmüş / non-actionable (yalnız izlenebilirlik)
 

@@ -1867,6 +1867,7 @@
         "WALLET_COOLDOWN_ACTIVE": "您最近更改过退款地址。请等待冷却期结束。",
         "STEAM_ID_MISMATCH": "此交易是为另一个 Steam 账户创建的。",
         "ALREADY_ACCEPTED": "此交易已被接受。",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "交易状态已发生变化。请刷新页面。",
         "INVALID_STATE_TRANSITION": "此交易无法再被接受。",
         "BUYER_NOT_FOUND": "您的账户未匹配为买家。请联系支持。",
         "VALIDATION_ERROR": "提交的数据无效。请检查地址。",
@@ -2029,6 +2030,7 @@
       "cancelErrors": {
         "generic": "无法取消交易。请重试。",
         "PAYMENT_ALREADY_SENT": "款项已发送——此交易无法再取消。",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "交易状态已发生变化。请刷新页面。",
         "INVALID_STATE_TRANSITION": "此交易无法再取消。",
         "NOT_A_PARTY": "您不是此交易的当事方。",
         "VALIDATION_ERROR": "取消原因无效。请提供更多详情。"
