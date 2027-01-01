@@ -69,12 +69,13 @@ public class AdminUsersEndpointTests : IClassFixture<AdminUsersEndpointTests.Fac
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
         var data = body.GetProperty("data");
-        Assert.Equal(1, data.GetProperty("totalCount").GetInt32());
-        var items = data.GetProperty("items");
-        Assert.Equal(1, items.GetArrayLength());
-        Assert.Equal("AssignedAdmin", items[0].GetProperty("displayName").GetString());
+        // T227 — the caller has a role too: without one the request is refused.
+        Assert.Equal(2, data.GetProperty("totalCount").GetInt32());
+        var items = data.GetProperty("items").EnumerateArray()
+            .ToDictionary(i => i.GetProperty("displayName").GetString()!);
+        Assert.Equal(["AssignedAdmin", "Caller"], items.Keys.Order());
         Assert.Equal(role.Id.ToString(),
-            items[0].GetProperty("role").GetProperty("id").GetString());
+            items["AssignedAdmin"].GetProperty("role").GetProperty("id").GetString());
     }
 
     [Fact]
@@ -617,6 +618,7 @@ public class AdminUsersEndpointTests : IClassFixture<AdminUsersEndpointTests.Fac
 
     private HttpClient BuildClient(Guid userId, string steamId, string role)
     {
+        AdminRows.Grant(_factory.Services, userId, role);
         var token = IssueAccessToken(userId, steamId, role);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

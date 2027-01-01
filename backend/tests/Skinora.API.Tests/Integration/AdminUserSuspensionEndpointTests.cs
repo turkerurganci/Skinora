@@ -404,6 +404,7 @@ public class AdminUserSuspensionEndpointTests
 
     private HttpClient BuildClient(Guid userId, string steamId, string role)
     {
+        AdminRows.Grant(_factory.Services, userId, role);
         var token = IssueAccessToken(userId, steamId, role);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -438,6 +439,7 @@ public class AdminUserSuspensionEndpointTests
     private HttpClient BuildClientWithPermissions(
         Guid userId, string steamId, string role, IReadOnlyList<string> permissions)
     {
+        AdminRows.Grant(_factory.Services, userId, role, permissions);
         var token = IssueAccessTokenWithPermissions(userId, steamId, role, permissions);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -527,6 +529,7 @@ public class AdminUserSuspensionEndpointTests
             db.Database.ExecuteSqlRaw("DELETE FROM AuditLogs");
             db.Database.ExecuteSqlRaw("DELETE FROM OutboxMessages");
 
+            AdminRows.Clear(db);
             var seedIds = new[] { Skinora.Shared.Domain.Seed.SeedConstants.SystemUserId };
             db.Set<User>().RemoveRange(
                 db.Set<User>().IgnoreQueryFilters().Where(u => !seedIds.Contains(u.Id)));

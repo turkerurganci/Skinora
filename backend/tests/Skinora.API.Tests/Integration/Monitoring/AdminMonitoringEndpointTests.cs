@@ -54,7 +54,9 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
     {
         await using var factory = new Factory(ConnectionString);
         using var client = factory.CreateClient();
-        var user = await UserAsync("Admin");
+        var user = await UserAsync("User");
+        var supporter = await AdminAsync("Supporter", "VIEW_USERS");
+        var watcher = await AdminAsync("Watcher", "VIEW_MONITORING");
 
         foreach (var route in Routes)
         {
@@ -64,11 +66,11 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
             using var plain = await GetAsync(client, route, Token(user, AuthRoles.User));
             Assert.True(plain.StatusCode == HttpStatusCode.Forbidden, $"{route}: {plain.StatusCode}");
 
-            using var other = await GetAsync(client, route, Token(user, AuthRoles.Admin, "VIEW_USERS"));
+            using var other = await GetAsync(client, route, Token(supporter, AuthRoles.Admin, "VIEW_USERS"));
             Assert.True(other.StatusCode == HttpStatusCode.Forbidden, $"{route}: {other.StatusCode}");
 
             // Empty database: every list answers, only the single visit is not there.
-            using var allowed = await GetAsync(client, route, Token(user, AuthRoles.Admin, "VIEW_MONITORING"));
+            using var allowed = await GetAsync(client, route, Token(watcher, AuthRoles.Admin, "VIEW_MONITORING"));
             var expected = route.Contains("1111") ? HttpStatusCode.NotFound : HttpStatusCode.OK;
             Assert.True(allowed.StatusCode == expected, $"{route}: {allowed.StatusCode}");
         }
@@ -81,7 +83,7 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
     {
         await using var factory = new Factory(ConnectionString);
         using var client = factory.CreateClient();
-        var token = Token(await UserAsync("Admin"), AuthRoles.Admin, "VIEW_MONITORING");
+        var token = Token(await AdminAsync("Admin", "VIEW_MONITORING"), AuthRoles.Admin, "VIEW_MONITORING");
 
         string[] refused =
         [
@@ -129,7 +131,7 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
     {
         await using var factory = new Factory(ConnectionString);
         using var client = factory.CreateClient();
-        var user = await UserAsync("Admin");
+        var user = await AdminAsync("Admin", "VIEW_MONITORING");
         var token = Token(user, AuthRoles.Admin, "VIEW_MONITORING");
         await AddAsync(new LoginRejection
         {
@@ -291,6 +293,14 @@ public class AdminMonitoringEndpointTests : MonitoringTestBase
     }
 
     // ---------- helpers ----------
+
+    private async Task<User> AdminAsync(string name, string permission)
+    {
+        var admin = await UserAsync(name);
+        await using var db = CreateContext();
+        AdminRows.Grant(db, admin.Id, AuthRoles.Admin, [permission]);
+        return admin;
+    }
 
     private static string Batch(Guid visit, int padding = 0) => JsonSerializer.Serialize(new
     {

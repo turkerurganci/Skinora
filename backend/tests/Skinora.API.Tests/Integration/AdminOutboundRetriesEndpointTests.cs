@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 using Skinora.API.Services.WalletClosures;
+using Skinora.API.Tests.Common;
 using Skinora.Auth.Configuration;
 using Skinora.Shared.Enums;
 
@@ -180,6 +181,7 @@ public class AdminOutboundRetriesEndpointTests : IClassFixture<AdminWalletsEndpo
 
     private HttpClient BuildClient(Guid userId, string steamId, IReadOnlyList<string> permissions)
     {
+        AdminRows.Grant(_factory.Services, userId, AuthRoles.Admin, permissions);
         var handler = new JwtSecurityTokenHandler();
         var claims = new List<Claim>
         {

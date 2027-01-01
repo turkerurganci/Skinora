@@ -72,9 +72,10 @@ public class AdminRolesEndpointTests : IClassFixture<AdminRolesEndpointTests.Fac
     public async Task ListRoles_SuperAdmin_ReturnsRolesAndCatalog()
     {
         var admin = await _factory.CreateUserAsync();
+        var holder = await _factory.CreateUserAsync();
         var role = await _factory.CreateRoleAsync("Flag Yöneticisi", "Flag yönetimi",
             ["VIEW_FLAGS", "MANAGE_FLAGS"]);
-        await _factory.AssignRoleAsync(admin.Id, role.Id);
+        await _factory.AssignRoleAsync(holder.Id, role.Id);
 
         var client = BuildClient(admin.Id, admin.SteamId, AuthRoles.SuperAdmin);
         var response = await client.GetAsync("/api/v1/admin/roles");
@@ -102,8 +103,9 @@ public class AdminRolesEndpointTests : IClassFixture<AdminRolesEndpointTests.Fac
         Assert.Contains("VIEW_MONITORING", keys);
 
         var roles = data.GetProperty("roles");
-        Assert.Equal(1, roles.GetArrayLength());
-        var first = roles[0];
+        // T227 — the second one is the caller's own super admin role.
+        Assert.Equal(2, roles.GetArrayLength());
+        var first = Assert.Single(roles.EnumerateArray(), r => !r.GetProperty("isSuperAdmin").GetBoolean());
         Assert.Equal("Flag Yöneticisi", first.GetProperty("name").GetString());
         Assert.Equal(1, first.GetProperty("assignedUserCount").GetInt32());
         var perms = first.GetProperty("permissions");
@@ -348,6 +350,7 @@ public class AdminRolesEndpointTests : IClassFixture<AdminRolesEndpointTests.Fac
 
     private HttpClient BuildClient(Guid userId, string steamId, string role)
     {
+        AdminRows.Grant(_factory.Services, userId, role);
         var token = IssueAccessToken(userId, steamId, role);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

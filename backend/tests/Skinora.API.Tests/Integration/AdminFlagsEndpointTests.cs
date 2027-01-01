@@ -301,6 +301,7 @@ public class AdminFlagsEndpointTests : IClassFixture<AdminFlagsEndpointTests.Fac
 
     private HttpClient BuildClient(Guid userId, string steamId, string role)
     {
+        AdminRows.Grant(_factory.Services, userId, role);
         var token = IssueAccessToken(userId, steamId, role);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -410,6 +411,7 @@ public class AdminFlagsEndpointTests : IClassFixture<AdminFlagsEndpointTests.Fac
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+            AdminRows.Clear(db);
             db.Set<FraudFlag>().RemoveRange(
                 db.Set<FraudFlag>().IgnoreQueryFilters().ToList());
             db.Set<Transaction>().RemoveRange(

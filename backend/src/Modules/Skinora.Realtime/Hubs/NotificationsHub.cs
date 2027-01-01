@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using Skinora.Auth.Authorization;
 using Skinora.Auth.Configuration;
 
 namespace Skinora.Realtime.Hubs;
@@ -49,10 +50,12 @@ public class NotificationsHub : Hub
     /// </summary>
     public const string AdminGroup = "admins";
 
+    private readonly ICurrentAdminAuthority _adminAuthority;
     private readonly ILogger<NotificationsHub> _logger;
 
-    public NotificationsHub(ILogger<NotificationsHub> logger)
+    public NotificationsHub(ICurrentAdminAuthority adminAuthority, ILogger<NotificationsHub> logger)
     {
+        _adminAuthority = adminAuthority;
         _logger = logger;
     }
 
@@ -67,7 +70,8 @@ public class NotificationsHub : Hub
 
         // WP9 — admins also join the admin broadcast group so the three
         // admin-scoped events reach them without leaking to non-admin clients.
-        if (HubClaims.IsAdmin(Context.User))
+        // T227 — an admin now, not when the token was issued.
+        if ((await _adminAuthority.GetAsync(Context.User, Context.ConnectionAborted)).IsAdmin)
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, AdminGroup, Context.ConnectionAborted);
             _logger.LogDebug(

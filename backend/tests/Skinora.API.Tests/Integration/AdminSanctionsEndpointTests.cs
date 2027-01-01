@@ -506,6 +506,7 @@ public class AdminSanctionsEndpointTests
 
     private HttpClient BuildClient(Guid userId, string steamId, string role)
     {
+        AdminRows.Grant(_factory.Services, userId, role);
         var token = IssueAccessToken(userId, steamId, role);
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
