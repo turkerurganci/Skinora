@@ -578,6 +578,34 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
     }
 
     [Fact]
+    public async Task Create_Returns_503_INVENTORY_INCOMPLETE_When_Steam_Leaves_Items_Out_Of_The_Sellers_List()
+    {
+        // T228 — no sale is opened; the seller reads the reason, not an outage.
+        var user = await _factory.CreateUserAsync(u =>
+        {
+            u.MobileAuthenticatorVerified = true;
+            u.WalletAddresses.Add(UserWalletAddress.For(BlockchainNetwork.TRON, WalletAddressType.PAYOUT, ValidWallet));
+        });
+        _factory.SeedInventoryItem(user.SteamId, "27348562891", "AK-47 | Redline");
+        _factory.InventoryIncompleteOverride = true;
+
+        try
+        {
+            var client = BuildAuthenticatedClient(user.Id, user.SteamId);
+            var response = await client.PostAsJsonAsync("/api/v1/transactions", CreateRequestBody());
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+            Assert.Equal("INVENTORY_INCOMPLETE",
+                body.GetProperty("error").GetProperty("code").GetString());
+        }
+        finally
+        {
+            _factory.InventoryIncompleteOverride = false;
+        }
+    }
+
+    [Fact]
     public async Task Create_Returns_422_INVENTORY_PRIVATE_When_Seller_Profile_Hidden()
     {
         // T121 — 07 §6.1's inventory vocabulary, reused on the create path. The
@@ -1313,6 +1341,27 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
     }
 
     [Fact]
+    public async Task ConfirmReady_Incomplete_Seller_List_Returns_503_InventoryIncomplete()
+    {
+        var (_, transactionId, client) = await SetUpConfirmReadyAsync();
+        _factory.InventoryIncompleteOverride = true;
+        try
+        {
+            var response = await client.PostAsync(
+                $"/api/v1/transactions/{transactionId:D}/confirm-ready", content: null);
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+            Assert.Equal("INVENTORY_INCOMPLETE",
+                body.GetProperty("error").GetProperty("code").GetString());
+        }
+        finally
+        {
+            _factory.InventoryIncompleteOverride = false;
+        }
+    }
+
+    [Fact]
     public async Task ConfirmReady_Steam_Unreachable_Returns_503()
     {
         var (_, transactionId, client) = await SetUpConfirmReadyAsync();
@@ -1999,6 +2048,9 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
         /// </summary>
         public bool ForcedNoInventory { get; set; }
 
+        /// <summary>T228 — the item read answers <see cref="InventoryLookupResult.Incomplete"/>.</summary>
+        public bool ForcedIncomplete { get; set; }
+
         /// <summary>
         /// T172g — the item carries a synthetic Item Certificate (itemid = asset
         /// id) unless <paramref name="untraceable"/>, so listing and
@@ -2062,6 +2114,8 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
 
             if (ForcedNoInventory)
                 return Task.FromResult(InventoryLookupResult.NoInventory);
+            if (ForcedIncomplete)
+                return Task.FromResult(InventoryLookupResult.Incomplete);
             if (ForcedVisibility is InventoryVisibility.Private)
                 return Task.FromResult(InventoryLookupResult.Private);
             if (ForcedVisibility is InventoryVisibility.Unavailable)
@@ -2181,6 +2235,13 @@ public class TransactionLifecycleEndpointTests : IClassFixture<TransactionLifecy
         {
             get => _inventory.ForcedNoInventory;
             set => _inventory.ForcedNoInventory = value;
+        }
+
+        /// <summary>T228 — Steam's list for the seller comes back incomplete; reset in a finally block.</summary>
+        public bool InventoryIncompleteOverride
+        {
+            get => _inventory.ForcedIncomplete;
+            set => _inventory.ForcedIncomplete = value;
         }
 
         /// <summary>

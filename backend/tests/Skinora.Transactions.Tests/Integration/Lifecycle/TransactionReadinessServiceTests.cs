@@ -391,6 +391,20 @@ public class TransactionReadinessServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Incomplete_Seller_List_Gets_InventoryIncomplete_And_Changes_Nothing()
+    {
+        var transaction = await CreateAcceptedTransactionAsync();
+        _inventory.ForcedIncomplete = true;
+
+        var outcome = await BuildSut().ConfirmReadyAsync(
+            _seller.Id, transaction.Id, CancellationToken.None);
+
+        Assert.Equal(ConfirmReadyStatus.InventoryIncomplete, outcome.Status);
+        Assert.Equal(TransactionErrorCodes.InventoryIncomplete, outcome.ErrorCode);
+        await AssertUnchangedAsync(transaction.Id);
+    }
+
+    [Fact]
     public async Task The_Three_Unreadable_Outcomes_Map_To_Three_Distinct_Codes()
     {
         // Guard against a future refactor collapsing them back onto one code —

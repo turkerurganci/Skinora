@@ -33,6 +33,9 @@ public sealed class HttpSteamSidecarInventoryClient
     /// <summary>Service-to-service auth header (05 §3.4).</summary>
     private const string InternalKeyHeader = "X-Internal-Key";
 
+    /// <summary>The sidecar's code for a list shorter than Steam's own total (T228).</summary>
+    private const string IncompleteListCode = "INVENTORY_INCOMPLETE";
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _http;
@@ -93,12 +96,24 @@ public sealed class HttpSteamSidecarInventoryClient
             // not exist.
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                var declaredNotFound = await ReadsNoInventoryAsync(response, cancellationToken);
-                if (declaredNotFound)
+                var notFound = await ReadFailureAsync(response, cancellationToken);
+                if (ParseVisibility(notFound?.Visibility) == SteamSidecarStatus.InventoryNotFound)
                 {
                     _logger.LogInformation("Steam account {SteamId} has no CS2 inventory", steamId);
                     return new SteamSidecarInventoryResult(SteamSidecarStatus.InventoryNotFound, Inventory: null);
                 }
+            }
+
+            // T228 — the list came back short of Steam's own total. Unreadable like
+            // any other 503; the body's code only names the reason.
+            if (response.StatusCode == HttpStatusCode.ServiceUnavailable
+                && await ReadFailureAsync(response, cancellationToken) is { } failure
+                && ParseVisibility(failure.Visibility) == SteamSidecarStatus.Unavailable
+                && failure.Code == IncompleteListCode)
+            {
+                _logger.LogWarning(
+                    "Steam sent an incomplete inventory list for {SteamId} — treated as unreadable", steamId);
+                return new SteamSidecarInventoryResult(SteamSidecarStatus.InventoryIncomplete, Inventory: null);
             }
 
             if (!response.IsSuccessStatusCode)
@@ -297,23 +312,22 @@ public sealed class HttpSteamSidecarInventoryClient
     }
 
     /// <summary>
-    /// Whether a 404 body carries <c>visibility: NO_INVENTORY</c>. Any read or
-    /// parse failure answers <c>false</c>, so the caller falls through to
-    /// Unavailable.
+    /// The body of a failure answer; <c>null</c> when it cannot be read, so the
+    /// caller falls through to Unavailable.
     /// </summary>
-    private async Task<bool> ReadsNoInventoryAsync(
+    private async Task<SidecarFailureEnvelope?> ReadFailureAsync(
         HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {
-            var body = await response.Content
+            return await response.Content
                 .ReadFromJsonAsync<SidecarFailureEnvelope>(JsonOptions, cancellationToken);
-            return ParseVisibility(body?.Visibility) == SteamSidecarStatus.InventoryNotFound;
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            _logger.LogWarning(ex, "Steam sidecar 404 body could not be parsed");
-            return false;
+            _logger.LogWarning(
+                ex, "Steam sidecar {StatusCode} body could not be parsed", (int)response.StatusCode);
+            return null;
         }
     }
 

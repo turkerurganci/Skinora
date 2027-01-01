@@ -33,6 +33,12 @@ public sealed class SteamController : ControllerBase
     /// </summary>
     public const string InventoryNotFoundErrorCode = "INVENTORY_NOT_FOUND";
 
+    /// <summary>
+    /// Error code published when Steam sent fewer items than it reports
+    /// (07 §6.1, T228).
+    /// </summary>
+    public const string InventoryIncompleteErrorCode = "INVENTORY_INCOMPLETE";
+
     private readonly ISteamInventoryQueryService _inventoryService;
 
     public SteamController(ISteamInventoryQueryService inventoryService)
@@ -65,6 +71,13 @@ public sealed class SteamController : ControllerBase
                 InventoryNotFoundErrorCode,
                 "This Steam account has no CS2 inventory.",
                 traceId: HttpContext.TraceIdentifier)),
+
+            GetInventoryStatus.InventoryIncomplete => StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                ApiResponse<object>.Fail(
+                    InventoryIncompleteErrorCode,
+                    "Steam sent an incomplete list of this inventory.",
+                    traceId: HttpContext.TraceIdentifier)),
 
             GetInventoryStatus.SteamUnavailable => StatusCode(
                 StatusCodes.Status503ServiceUnavailable,

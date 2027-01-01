@@ -114,6 +114,12 @@
   <data name="ADMIN_ESCALATION_Body" xml:space="preserve">
     <value>La transacción {TransactionId} fue escalada.</value>
   </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Title" xml:space="preserve">
+    <value>Admin: no se puede leer el inventario del vendedor</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Body" xml:space="preserve">
+    <value>Transacción {TransactionId}: el plazo de entrega venció hace tiempo, pero el inventario de Steam del vendedor no se puede leer y no se sabe si el objeto se envió. El dinero del comprador está retenido y nada se moverá por sí solo. Pida al vendedor que haga público su inventario y pregunte al comprador si el objeto llegó: si llegó, el comprador lo confirma en la página de la transacción. No reembolse sin revisar antes el lado del comprador (DEPLOY_RUNBOOK §I.6, punto 7).</value>
+  </data>
   <data name="ADMIN_PAYMENT_FAILURE_Title" xml:space="preserve">
     <value>Admin: fallo de pago</value>
   </data>

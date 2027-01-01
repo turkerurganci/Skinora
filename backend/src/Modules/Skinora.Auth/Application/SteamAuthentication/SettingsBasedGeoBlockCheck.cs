@@ -74,7 +74,7 @@ public sealed class SettingsBasedGeoBlockCheck : IGeoBlockCheck
         if (banned.Contains(country))
         {
             _logger.LogInformation(
-                "Geo-block rejected login: country {Country} is on the banned list.", country);
+                "Geo-block: country {Country} is on the banned list.", country);
             return GeoBlockDecision.Blocked(country);
         }
 

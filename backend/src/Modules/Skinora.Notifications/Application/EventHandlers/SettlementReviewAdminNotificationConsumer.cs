@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Skinora.Notifications.Application.Notifications;
+using Skinora.Notifications.Application.Templates;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
@@ -18,6 +19,7 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// read one and could not tell a reversal from an onward sale, or found a
 /// reversal while the auto-refund gate was closed. All three wait for a person,
 /// which is why they are announced rather than logged (03 §2.4 step 2).
+/// T228 — a delivery that waits for an unreadable seller says what to do.
 /// </remarks>
 public sealed class SettlementReviewAdminNotificationConsumer
     : AdminBroadcastNotificationConsumerBase<SettlementReviewRequiredEvent>
@@ -44,5 +46,8 @@ public sealed class SettlementReviewAdminNotificationConsumer
             {
                 ["TransactionId"] = domainEvent.TransactionId.ToString("D"),
             },
-            TransactionId: domainEvent.TransactionId);
+            TransactionId: domainEvent.TransactionId,
+            TemplateKey: domainEvent.Reason == SettlementReviewReasons.DeliverySellerUnreadable
+                ? NotificationTemplateKeys.EscalationSellerUnreadable
+                : null);
 }

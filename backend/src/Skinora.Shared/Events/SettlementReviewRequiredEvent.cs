@@ -115,6 +115,20 @@ public static class SettlementReviewReasons
     public const string DeliveryBuyerUnreadable = "DELIVERY_BUYER_UNREADABLE";
 
     /// <summary>
+    /// T228 — the seller's counterpart of <see cref="DeliveryBuyerUnreadable"/>:
+    /// the delivery deadline passed and the seller's inventory stayed unreadable
+    /// past the same threshold, so nobody can say whether the item was sent.
+    /// </summary>
+    public const string DeliverySellerUnreadable = "DELIVERY_SELLER_UNREADABLE";
+
+    /// <summary>
+    /// True for the delivery-phase alerts that share the event but are not
+    /// settlement escalations.
+    /// </summary>
+    public static bool IsDeliveryAlert(string? reason) =>
+        reason is DeliveryBuyerUnreadable or DeliverySellerUnreadable;
+
+    /// <summary>
     /// True for the reasons raised by a round that watched the item leave the
     /// buyer. Those escalations stick: <c>ClearForPayout</c> refuses to stamp a
     /// clearance over them, so the money stays parked until a human decides.
@@ -174,6 +188,7 @@ public static class SettlementReviewReasons
         TraceAlreadyHeld => 0,
         ProtectionOverdue => 0,
         DeliveryBuyerUnreadable => 0,
+        DeliverySellerUnreadable => 0,
         _ => -1,
     };
 }

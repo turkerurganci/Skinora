@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Notifications.Application.EventHandlers;
 using Skinora.Notifications.Application.Notifications;
+using Skinora.Notifications.Application.Templates;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
@@ -114,6 +115,33 @@ public class AdminAlertNotificationConsumerTests
             Assert.Equal(NotificationType.ADMIN_ESCALATION, r.Type);
             Assert.Equal(transactionId, r.TransactionId);
         });
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [InlineData(SettlementReviewReasons.DeliverySellerUnreadable, NotificationTemplateKeys.EscalationSellerUnreadable)]
+    [InlineData(SettlementReviewReasons.DeliveryBuyerUnreadable, null)]
+    [InlineData(SettlementReviewReasons.Unreadable, null)]
+    public async Task SettlementReview_OnlyAnUnreadableSellerHasItsOwnText(string reason, string? templateKey)
+    {
+        var dispatcher = new RecordingDispatcher();
+        var alarms = new RecordingMoneyAlarms();
+        var sut = new SettlementReviewAdminNotificationConsumer(
+            dispatcher, new InMemoryProcessedEventStore(), TwoAdmins(), alarms,
+            NullLogger<SettlementReviewAdminNotificationConsumer>.Instance);
+
+        await sut.Handle(
+            new SettlementReviewRequiredEvent(
+                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), reason, "detail", DateTime.UtcNow),
+            CancellationToken.None);
+
+        Assert.Equal(2, dispatcher.Requests.Count);
+        Assert.All(dispatcher.Requests, r =>
+        {
+            Assert.Equal(NotificationType.ADMIN_ESCALATION, r.Type);
+            Assert.Equal(templateKey, r.TemplateKey);
+        });
+        Assert.Single(alarms.Kinds);
     }
 
     [Fact]

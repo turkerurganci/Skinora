@@ -146,12 +146,12 @@ export interface InventoryFetcher {
  * `total_inventory_count` for the whole inventory.
  *
  * T125 — the count is carried so {@link InventoryService} can tell a COMPLETE
- * read from a SHORT one (08 §2.3 pagination). It is `null` when the fetcher
- * could not report one, which disables the check rather than failing it.
+ * read from a SHORT one (08 §2.3 pagination). Never absent (T228): a fetcher
+ * that got no total fails the read, because nothing could show it is complete.
  */
 export interface InventoryFetchResult {
   items: RawInventoryItem[];
-  totalInventoryCount: number | null;
+  totalInventoryCount: number;
 }
 
 /**
@@ -312,8 +312,8 @@ export class InventoryNotFoundError extends SidecarError {
 }
 
 export class SteamUnavailableError extends SidecarError {
-  constructor(message: string) {
-    super(message, 'STEAM_UNAVAILABLE', true);
+  constructor(message: string, code = 'STEAM_UNAVAILABLE') {
+    super(message, code, true);
     this.name = 'SteamUnavailableError';
   }
 }
@@ -325,7 +325,8 @@ export class SteamUnavailableError extends SidecarError {
  *
  * A subclass of {@link SteamUnavailableError} rather than a sibling, because a
  * short read IS an unreadable inventory as far as every caller is concerned:
- * retryable, and never evidence of absence (08 §2.7).
+ * retryable, and never evidence of absence (08 §2.7). Only the code differs
+ * (`INVENTORY_INCOMPLETE`, T228), so the seller can be told the real reason.
  *
  * Why it cannot be a warning. A truncated read is indistinguishable, downstream,
  * from a genuinely smaller inventory. Delivery verification (02 §9.2) counts
@@ -345,6 +346,7 @@ export class InventoryShortReadError extends SteamUnavailableError {
   ) {
     super(
       `Inventory read returned ${received} assets but Steam reports ${expected} — pagination incomplete`,
+      'INVENTORY_INCOMPLETE',
     );
     this.name = 'InventoryShortReadError';
   }
@@ -433,11 +435,10 @@ function mapAssetProperties(raw: RawInventoryItem): AssetProperty[] {
 /**
  * T125 — compare the merged asset list against Steam's `total_inventory_count`.
  * Returns an error when the list falls short, `null` when the read looks
- * complete or when no total was reported.
+ * complete.
  */
 function detectShortRead(fetched: InventoryFetchResult): InventoryShortReadError | null {
   const { items, totalInventoryCount } = fetched;
-  if (totalInventoryCount == null) return null;
   if (items.length >= totalInventoryCount) return null;
   return new InventoryShortReadError(items.length, totalInventoryCount);
 }

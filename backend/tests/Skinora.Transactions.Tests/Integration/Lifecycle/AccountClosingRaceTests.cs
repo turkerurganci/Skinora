@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -10,15 +11,19 @@ using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
+using Skinora.Shared.Persistence.Outbox;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Transactions.Application.Account;
 using Skinora.Transactions.Application.Lifecycle;
 using Skinora.Transactions.Application.Pricing;
+using Skinora.Transactions.Application.Reputation;
 using Skinora.Transactions.Application.Steam;
+using Skinora.Transactions.Application.Timeouts;
 using Skinora.Transactions.Domain.Entities;
 using Skinora.Transactions.Infrastructure.Persistence;
 using Skinora.Transactions.Tests.Helpers;
 using Skinora.Users.Application.Account;
+using Skinora.Users.Application.Reputation;
 using Skinora.Users.Application.Settings;
 using Skinora.Users.Application.Wallet;
 using Skinora.Users.Domain.Entities;
@@ -345,6 +350,131 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         Assert.Equal(readCommitted, await next.Database.SqlQueryRaw<int>(level).SingleAsync());
     }
 
+    // ------------------------ T228: only the accounts that were asked for ------------------------
+
+    /// <summary>
+    /// T228 (T227 validation, S4-1) — a small <c>Users</c> table was scanned instead of
+    /// searched, and every row read stayed locked until the commit: nobody's account could be
+    /// updated while a transaction was being saved.
+    /// </summary>
+    [Theory]
+    [InlineData(Side.SellerOpens, 11)]
+    [InlineData(Side.SellerOpens, 200)]
+    [InlineData(Side.BuyerAccepts, 11)]
+    [InlineData(Side.BuyerAccepts, 200)]
+    public async Task An_Account_Outside_The_Transaction_Does_Not_Wait(Side side, int others)
+    {
+        await using var other = CreateContext();
+        var strangers = Enumerable.Range(0, others)
+            .Select(i => Person($"765611980001{i:D5}", null)).ToList();
+        other.Set<User>().AddRange(strangers);
+        await other.SaveChangesAsync();
+        var listing = await SeedListingAsync(side);
+        var beforeCommit = new Gate();
+
+        // Two accounts when the seller opens: their own and the invited buyer's.
+        var trade = TradeAsync(side, listing, beforeCommit: beforeCommit,
+            invite: side == Side.SellerOpens ? _buyer.SteamId : null);
+        await beforeCommit.ReachedAsync(trade);
+        await other.Database.OpenConnectionAsync();
+        await other.Database.ExecuteSqlRawAsync("SET LOCK_TIMEOUT 2000");
+        var ids = strangers.Select(s => s.Id).ToList();
+        var updated = await other.Set<User>().Where(u => ids.Contains(u.Id))
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.SteamDisplayName, "renamed"));
+        beforeCommit.Open();
+
+        Assert.Equal(others, updated);
+        Assert.Equal("done", await trade.WaitAsync(Limit));
+    }
+
+    /// <summary>
+    /// T228 (S4-1) — the seller withdraws the listing in the moment a buyer accepts it. The
+    /// withdrawal holds the listing and then writes the seller's reputation; the acceptance
+    /// holds the buyer's account and waits for the listing. They meet on the listing only, so
+    /// the withdrawal goes through and nothing is a deadlock victim.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Seller_Withdraws_While_The_Buyer_Accepts_And_Nobody_Is_A_Deadlock_Victim(bool snapshot)
+    {
+        await SetSnapshotReadsAsync(snapshot);
+        var listing = await SeedListingAsync(Side.BuyerAccepts);
+        var steam = new Gate();
+        var accept = TradeAsync(Side.BuyerAccepts, listing, atSteam: steam);
+        await steam.ReachedAsync(accept);
+
+        var listingHeld = new Gate();
+        var withdraw = WithdrawAsync(listing!.Value, listingHeld);
+        await listingHeld.ReachedAsync(withdraw);
+        steam.Open();
+        await AssertWaitsAsync(accept);
+        listingHeld.Open();
+
+        Assert.Equal(CancelTransactionStatus.Cancelled, await withdraw.WaitAsync(Limit));
+        // As before T227: the listing changed under the acceptance, and it is no longer there to accept.
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => accept.WaitAsync(Limit));
+        Assert.Equal(0, await ActiveAsync(Side.BuyerAccepts));
+        await using var context = CreateContext();
+        Assert.Equal(TransactionStatus.CANCELLED_SELLER, (await context.Set<Transaction>().AsNoTracking().SingleAsync()).Status);
+    }
+
+    /// <summary>
+    /// T228 (S4-5) — the opening is a deadlock victim, and before it runs again the invited
+    /// buyer closes their account. The message saved with the transaction names nobody, as the
+    /// transaction does.
+    /// </summary>
+    [Fact]
+    public async Task An_Invited_Buyer_Who_Closes_Between_Two_Attempts_Is_Not_Named_In_The_Message()
+    {
+        await using var other = CreateContext();
+        await using var held = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY HIGH");
+        var publishing = new Gate();
+        _outbox.OnPublish = publishing.PassAsync;
+        _outbox.StagesRows = true;
+        var trade = TradeAsync(Side.SellerOpens, listing: null, invite: _buyer.SteamId);
+        await publishing.ReachedAsync(trade);
+        await other.Database.ExecuteSqlRawAsync("DECLARE @n int; SELECT @n = COUNT(*) FROM Transactions WITH (TABLOCKX, HOLDLOCK)");
+        publishing.Open();
+        await AssertWaitsAsync(trade);
+
+        // The seller's row ends the opening; the buyer's is then free to be closed in the same step.
+        await other.Set<User>().Where(u => u.Id == _seller.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.SteamDisplayName, "renamed")).WaitAsync(Limit);
+        await other.Set<User>().Where(u => u.Id == _buyer.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.IsDeactivated, true)).WaitAsync(Limit);
+        await held.CommitAsync();
+
+        Assert.Equal("done", await trade.WaitAsync(Limit));
+        await using var context = CreateContext();
+        Assert.Null((await context.Set<Transaction>().AsNoTracking().SingleAsync()).BuyerId);
+        var saved = Assert.Single(await context.OutboxMessages.AsNoTracking().ToListAsync());
+        Assert.Null(JsonSerializer.Deserialize<TransactionCreatedEvent>(saved.Payload)!.BuyerId);
+    }
+
+    /// <summary>The seller's own cancel, stopped after the listing is written and before the reputation is.</summary>
+    private Task<CancelTransactionStatus> WithdrawAsync(Guid listing, Gate listingHeld)
+        => Task.Run(async () =>
+        {
+            await using var context = CreateContext();
+            var reputation = new Mock<IReputationAggregator>();
+            reputation.Setup(r => r.RecomputeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .Returns(async (Guid user, CancellationToken ct) =>
+                {
+                    await listingHeld.PassAsync();
+                    // If there is a deadlock, this side is the one that is ended.
+                    await context.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY LOW", ct);
+                    return await new ReputationAggregator(context).RecomputeAsync(user, ct);
+                });
+            var cancelled = await new TransactionCancellationService(
+                context, new RecordingOutbox(), Mock.Of<ITimeoutSchedulingService>(), reputation.Object,
+                Mock.Of<IUserCancelCooldownEvaluator>(), Mock.Of<INonDeliveryAbuseEvaluator>(),
+                new NoOpPostCancelMonitorStarter(), _clock)
+                .CancelAsync(_seller.Id, listing, new CancelTransactionRequest("Fiyatı değiştireceğim"), CancellationToken.None);
+            return cancelled.Status;
+        });
+
     // ------------------------ the two sides ------------------------
 
     private User Account(Side side) => side == Side.SellerOpens ? _seller : _buyer;
@@ -360,6 +490,7 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
             }
 
             await using var context = ContextStoppingAt(beforeCommit);
+            _outbox.Staging = context;
             if (side == Side.BuyerAccepts)
             {
                 var hold = new Mock<ITradeHoldChecker>();
@@ -584,9 +715,24 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         public List<IDomainEvent> Published { get; } = [];
         public Func<Task>? OnPublish { get; set; }
 
+        /// <summary>Also adds the row to <see cref="Staging"/>, as the real outbox does.</summary>
+        public bool StagesRows { get; set; }
+        public AppDbContext? Staging { get; set; }
+
         public Task PublishAsync(IDomainEvent domainEvent, CancellationToken cancellationToken = default)
         {
             Published.Add(domainEvent);
+            if (StagesRows)
+            {
+                Staging!.OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = domainEvent.EventId,
+                    EventType = domainEvent.GetType().FullName!,
+                    Payload = JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
+                    CreatedAt = DateTime.UtcNow,
+                });
+            }
+
             return OnPublish?.Invoke() ?? Task.CompletedTask;
         }
     }

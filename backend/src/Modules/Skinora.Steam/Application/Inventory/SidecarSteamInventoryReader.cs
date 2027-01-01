@@ -94,6 +94,11 @@ public sealed class SidecarSteamInventoryReader : ISteamInventoryReader
                     "Steam account {SteamId} has no CS2 inventory — no evidence either way", steamId64);
                 return InventoryLookupResult.NoInventory;
 
+            case SteamSidecarStatus.InventoryIncomplete:
+                _logger.LogWarning(
+                    "Steam sent an incomplete inventory list for {SteamId} — no evidence either way", steamId64);
+                return InventoryLookupResult.Incomplete;
+
             case SteamSidecarStatus.Unavailable:
             default:
                 _logger.LogWarning(
@@ -146,6 +151,7 @@ public sealed class SidecarSteamInventoryReader : ISteamInventoryReader
             // No CS2 inventory (Steam 401) leaves the baseline NULL exactly like an
             // unreachable Steam (owner decision 2026-10-02 — message only).
             case SteamSidecarStatus.InventoryNotFound:
+            case SteamSidecarStatus.InventoryIncomplete:
             case SteamSidecarStatus.Unavailable:
             default:
                 _logger.LogWarning(
@@ -189,6 +195,7 @@ public sealed class SidecarSteamInventoryReader : ISteamInventoryReader
                 return InventoryFingerprintResult.Private;
 
             case SteamSidecarStatus.InventoryNotFound:
+            case SteamSidecarStatus.InventoryIncomplete:
             case SteamSidecarStatus.Unavailable:
             default:
                 _logger.LogWarning(

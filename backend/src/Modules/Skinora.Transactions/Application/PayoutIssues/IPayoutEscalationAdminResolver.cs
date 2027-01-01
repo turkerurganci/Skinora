@@ -17,7 +17,8 @@ namespace Skinora.Transactions.Application.PayoutIssues;
 /// <c>AdminUserRole</c> for an active admin.
 /// </para>
 /// <para>
-/// Returning <c>null</c> means no admin exists — the service treats that as
+/// Returning <c>null</c> means no active admin exists (a suspended or closed
+/// account does not count, T228) — the service treats that as
 /// an unrecoverable configuration error and surfaces it via
 /// <c>InvalidOperationException</c>. Production deployments are expected to
 /// always have at least one admin assignment (06 §8.9 SYSTEM seed plus the
