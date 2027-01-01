@@ -1,6 +1,6 @@
 # T193 — Sipariş verme (⚠ PARA)
 
-**Faz:** F10 (G8) | **Durum:** ⏳ Devam ediyor — yapım bitti, doğrulama bekliyor | **Tarih:** 2027-01-01
+**Faz:** F10 (G8) | **Durum:** ✓ Tamamlandı — doğrulama tur 1 PASS | **Tarih:** 2027-01-01
 
 ---
 
@@ -42,7 +42,7 @@ P2P kodu değişmedi (`git diff` yalnız `Skinora.Marketplace` ve bu denetleyici
 | 8 | Aynı `clientRequestId` ikinci sipariş açmaz | ✓ | `OrderRepeatTests`, `Many_Copies_Of_One_Request_Place_One_Order_And_All_Get_It`, `Without_Redis_An_Order_Is_Placed_Once_All_The_Same` |
 | 9 | O2 yarışları, tek sipariş | ✓ | Aşağıdaki tablo |
 | 10 | Askıda MK5 ve MK19 403 | ✓ | `Only_A_Signed_In_Unsuspended_User_Of_An_Open_Marketplace_Is_Served`, `Behind_A_Closed_Door_Nothing_Happens` |
-| 11 | Sıradaki teklifin kuralları | ✓ | `The_Next_Offer_Is_The_Cheapest_This_Buyer_Can_Really_Order`, `Whoever_Can_Order_Nothing_Is_Offered_Nothing`, `The_Offer_That_Was_Refused_Is_Not_The_Next_One_While_It_Is_Still_On_Sale` |
+| 11 | Sıradaki teklifin kuralları | ✓ (tur 1'de "~": Steam hesabı çok yeni alıcıya da teklif dönüyordu; kapanışta düzeltildi) | `The_Next_Offer_Is_The_Cheapest_This_Buyer_Can_Really_Order`, `Whoever_Can_Order_Nothing_Is_Offered_Nothing`, `The_Offer_That_Was_Refused_Is_Not_The_Next_One_While_It_Is_Still_On_Sale`, `Without_A_Chosen_Network_The_Total_Is_On_The_Cheapest_One` |
 | 12 | O1, O3, O5, O7; gizlilik testi | ✓ | O1: P2P testi ve kodu değişmedi. O3: 03, 05, 06, 07, plan. O5: kapalıyken Steam ve satır yok. O7: `Buying_Answers_Have_Exactly_The_Documented_Fields`; log ve cevapta alıcının verisi aranır, ölçüm etiketi eklenmedi |
 
 **Yarışlar** (gerçek SQL Server, gerçek "Satın al" kodu):
@@ -50,6 +50,8 @@ P2P kodu değişmedi (`git diff` yalnız `Skinora.Marketplace` ve bu denetleyici
 | Yarış | Test | Sonuç |
 |---|---|---|
 | Beş alıcı aynı anda, aynı ilan | `Of_Many_Buyers_One_Gets_The_Item_And_The_Others_Get_The_Next_Offer` | Tek sipariş; ötekiler `LISTING_TAKEN` + sıradaki teklif |
+| Yirmi alıcı aynı ilana; ilan, alıcının okuması ile kararı arasında ayrılır | `Of_Twenty_Buyers_Nineteen_Hear_That_It_Is_Taken`, `Whoever_Comes_A_Moment_Too_Late_Hears_Who_Took_It` | Herkes doğru nedeni duyar: başkası aldıysa `LISTING_TAKEN`, kendi siparişiyse `ORDER_PENDING_WITH_SELLER` |
+| Çift tıklama (iki ayrı istek kimliği) | `A_Double_Click_Always_Hears_Of_Its_Own_Order` | Tek sipariş; ikincisi hep kendi siparişini duyar |
 | Aynı istek birçok kez; aynı alıcı, iki ayrı istek | `Many_Copies_Of_One_Request_Place_One_Order_And_All_Get_It`, `Two_Requests_Of_One_Buyer_For_One_Listing_Place_One_Order` | Tek sipariş |
 | Aynı alıcı, iki satın alma, sınırın son yeri | `Two_Purchases_Do_Not_Pass_A_Limit_Together` | Biri açılır, öteki sınırı görür |
 | Satın alma ile P2P işlemi, iki sıra | `Private_Sale_Against_Buy_The_Order_First`, `…_The_Sale_First`, `Everyone_At_Once_The_Item_Ends_On_One_Channel` | Eşya tek kanalda |
@@ -60,10 +62,60 @@ P2P kodu değişmedi (`git diff` yalnız `Skinora.Marketplace` ve bu denetleyici
 | Envanter yenileme ile satın alma | `A_Purchase_Waits_For_A_Running_Refresh`, `A_Refresh_That_Meets_A_Running_Purchase_Leaves_The_Listing_Reserved` | Tek sonuç |
 | Kilitlenme (1205), kilit zaman aşımı | `A_Purchase_That_Is_The_Victim_Is_Run_Again_And_Then_Says_Busy`, `When_The_Lock_Does_Not_Come_The_Answer_Is_Busy` | Yeniden dener, sonra `MARKET_BUSY`; deneme sayılmaz |
 | Kilitlenmenin kurbanı istekteki herhangi bir komut (tek tek hepsi, kilitten önce ve sonra) | `Whichever_Command_Is_The_Victim_The_Order_Is_Placed_And_Steam_Asked_Once`, `Whichever_Command_Is_The_Victim_The_Page_Is_Shown`, `A_Victim_Inside_The_Steam_Read_Is_Busy_And_Costs_No_Second_Read` | Sipariş açılır, sayfa gelir, Steam'e bir kez sorulur |
+| Kilitlenmenin kurbanı satıcının isteğindeki herhangi bir komut (15 istek, tek tek) | `Whichever_Command_Is_The_Victim_The_Seller_Gets_The_Answer`, `When_No_Retry_Helps_The_Seller_Hears_Busy` | Cevap gelir ya da `MARKET_BUSY`; 500 yok, Steam'e bir kez sorulur, yarım yazma yok |
 
 T191 (#469) kola girince iki fiyat yarışı `ListingManagementRaceTests`'ten `PurchaseRaceTests`'e taşındı. İki yanda da gerçek kod koşar.
 
 **Bu yarışın bulduğu kusur (düzeltildi):** satıcı fiyatı yazarken gelen alıcı "toplam değişti" yerine "yoğun" cevabı alıyordu. Ölçüm: 40 olayın 40'ında kilitlenmenin kurbanı alıcının kilitten **önceki** düz okumasıydı; yeniden deneme yalnız yazma işlemini kapsıyordu. Artık MK5'in ve MK19'un bütün okumaları yeniden denenir.
+
+## Doğrulama ve kapanış (2027-01-01)
+
+**Tur 1: PASS.** Para tarafında hata yok. Birleşmeden önce kapatılması istenen bulgular ve küçük notlar burada kapatıldı:
+
+| Bulgu | Ne yapıldı |
+|---|---|
+| B1: satıcının isteği kilitlenmede 500 alabiliyordu | Satıcının girişi ve kilitten önceki bütün düz okumaları `DeadlockRetry` ile yeniden denenir; tükenirse `MARKET_BUSY` (5 sn). Liste aşağıda |
+| B2: iki yarış testi yük altında kararsızdı | Alıcının bitmesi beklenir (süre değil); kısa sınır yalnız kilidi bekleyen komuta uygulanır; "ikisi de Steam'de" buluşması da süreye dayanmaz. Kanıt: `PurchaseRaceTests` ve `TwoChannelRaceTests` (tek tek kurban denemeleri hariç 54 test) aynı anda bir derleme sürerken 22 kez koşuldu, hiç düşmedi; tur sonundaki 1 dakikalık yük 14–32 (6 çekirdek). Bir tur, koşu düzeni değişsin diye yarıda kesildi, sayıya girmez |
+| B3: Steam hesabı çok yeni alıcıya sıradaki teklif dönüyordu | Engel listesi tek yerde: `BuyerStanding.Blockers`. MK5 ve sıradaki teklif ona bakar |
+| B4: yarışı kaybeden yanlış neden duyabiliyordu | Ret kodu seçilirken ilanın durumu ve alıcının bekleyen siparişi yeniden okunur |
+| B6: testi olmayan üç kural | En ucuz ağ için test yazıldı; dondurulmuş süre ve `AWAITING_FINALITY` T196'ya plan notu |
+| B5, B8, B9, B10 | 07 §13.7, 05 §12.11 ve kod yorumu düzeltildi |
+| B7: takaslanamaz görünen eşyaya sipariş açılır | Backlog `UntradableItemCanBeOrdered` ⚪; karar T195'te |
+| B11: çift bildirim | #470 kola girdi. Sipariş olayı o testin ilk satırıdır (`Marketplace_Event_Failing_Halfway_Leaves_No_Row_And_One_After_The_Retry`): birleşmiş kodda tek kayıt |
+
+**B1'de yeniden denenen okumalar** (`Application/Selling`; hepsi girişten sonra, kilitten önce; aynı açık hepsinde vardı):
+
+| Uç | Okuma |
+|---|---|
+| Hepsi | Giriş: ayar, satıcının koşulu, hesap satırını açma (`SellerEntry.EnterAsync`) |
+| Yayınlama (MK8) | Steam'den önce açık ilanlar ve adresler; Steam'den sonra ayarlar, açık ilanlar ve satıştaki eşyalar; ürün kataloğu |
+| Yeniden açma (MK12) | Steam'den önce istenen ve açık ilanlar, adresler; Steam'den sonra ayarlar ve satıştaki eşyalar; ürün kataloğu |
+| Fiyat değiştirme (MK9) | Önizlemenin tamamı (hesaplanan fiyatlar da oradan gelir) |
+| Uzatma (MK10) | "Hepsini uzat"ın ilan listesi |
+| Satışı yeniden açma (MK18) | Steam'den sonraki ayar okuması |
+| Panel özeti ve ilan listesi (MK13, MK14) | Okumanın tamamı |
+| Satılabilir envanter (MK6) | Steam'den sonraki bütün okumalar |
+| Fiyat ipuçları (MK7) | Kendi ilanları, ürünler, başkalarının en ucuzu, katalog |
+| P2P işlemi açma | Pazar yerinin T184'te eklediği ilk bakış: hesap satırı var mı (`ItemReservationGuard.PrepareAsync`) |
+
+Kaldırma, fiyatı yazma ve "Satıştayım" anahtarında yalnız giriş açıktı; kilit altındaki yazmalar zaten yeniden deneniyordu. Yan etki: bu okumalarda kilit bekleme süresi dolarsa da cevap artık 500 değil `MARKET_BUSY`'dir.
+
+**Talimatın dışında kalan tek değişiklik (P2P işlemi açma):** bu okuma satıcının uçlarından değildir, ama kapanış koşusunda `Everyone_At_Once_The_Item_Ends_On_One_Channel` bir kez bu yüzden düştü ve B2'nin "hiç düşmez" ölçütü onsuz tutmazdı. Değişen kod pazar yerinindir; P2P'nin kendi kodu ve testleri değişmedi, P2P'nin kendi ön okumaları kilitlenmede bugünkü hatayı verir.
+
+**Yeniden gözden geçirilen öteki beklemeler:** `GiveWayToAsync` (1,5 sn) yalnız bozulmuş kodu yakalama şansını etkiler, doğru kodu kırmızı yapamaz; `TwoChannelRaceTests`'teki 300 ms'lik bekleme olmasa da kilitlenme oluşur. İkisine dokunulmadı.
+
+**Kapanışın bozmaları:** 39 yer, 16 partide bozuldu; her parti kırmızı, eşdeğer yok.
+
+| Bozma | Kırmızı test |
+|---|---|
+| Girişteki yeniden deneme kaldırılır | `Whichever_Command_Is_The_Victim_The_Seller_Gets_The_Answer`: 15 isteğin 15'i |
+| Girişten sonraki 17 okumanın yeniden denemesi kaldırılır (dört parti) | Aynı test, tam o okumaları yapan istekler: 10, 4, 4 ve 3 istek |
+| P2P açılışındaki ilk bakış yeniden denenmez | `A_Private_Sale_Whose_First_Look_At_The_Account_Is_The_Victim_Is_Opened` |
+| Tükenince `MARKET_BUSY`'ye çevirme kaldırılır (11 metot) | `When_No_Retry_Helps_The_Seller_Hears_Busy`: 15 isteğin 15'i |
+| Kilit bekleme süresinin dolması "yoğun" sayılmaz | `An_Account_Row_Held_Too_Long_Is_Busy` |
+| Sıradaki teklif engel listesine bakmaz; yalnız eski üç koşula bakar; çok yeni hesap engel sayılmaz | `Whoever_Can_Order_Nothing_Is_Offered_Nothing`, `What_Stops_The_Buyer_Is_Told_With_The_Page` |
+| İlanın durumu yeniden okunmaz; kendi siparişine bakılmaz; herhangi birinin siparişi kendininki sayılır | `Whoever_Comes_A_Moment_Too_Late_Hears_Who_Took_It`, `A_Double_Click_Always_Hears_Of_Its_Own_Order`, `Two_Requests_Of_One_Buyer_For_One_Listing_Place_One_Order`, `Of_Twenty_Buyers_Nineteen_Hear_That_It_Is_Taken` |
+| En ucuz ağ yerine ilk ya da son ağ | `Without_A_Chosen_Network_The_Total_Is_On_The_Cheapest_One` (iki yönde birer durum) |
 
 ## Hangi sonuç deneme sayılır
 
@@ -104,6 +156,20 @@ Gerçek SQL Server; her koşu 15 dakikanın altında. Sayılar taban #469'un üz
 | API: yönetici uçları, bildirim hattı, fiyat işi, iki kanal, hesap yaşam döngüsü, Redis'siz açılış | ✓ 55/55 |
 | Birim testler (CI süzgeci, Debug, bütün projeler) | ✓ 4248/4248. Taban taşınmadan önceki koşuda `T158i_Ethereum_Balances_Run_Under_The_Chain_Read_Budget_And_Monitor_Calls_Keep_The_Short_One` bir kez düşmüştü: bu görevin dokunmadığı kod, gerçek saniyelere dayanır, yinelenince yeşil. Neden ölçülmedi (tahmin: makine yükü) |
 | Çözüm derlemesi, `dotnet format --verify-no-changes --severity error` | ✓ 0 hata, temiz |
+
+**Kapanışta, kol (#470) alındıktan sonra:**
+
+| Tür | Sonuç |
+|---|---|
+| Sipariş, sabitleme, tekrar, özet, sınırlar, yük | ✓ 99/99 |
+| Satın alma yarışları ve kilitlenme kurbanı denemeleri (alıcı ve satıcı) | ✓ 61/61 |
+| İki kanal, yayın ve ilan yönetimi yarışları, "Satıştayım", satıcı paneli | ✓ 108/108 (ilk koşuda `Everyone_At_Once_The_Item_Ends_On_One_Channel` düştü, nedeni yukarıda, düzeltildi) |
+| Fiyat değişikliği, uzatma, yayınlama, satış sayfası, gizlenen ilan, ilan ömrü, yüksek hacim | ✓ 192/192 |
+| API: pazar yeri, gizlilik, bildirim hattı, `OutboxHalfWrittenRowsTests`, iki kanal, Redis'siz açılış | ✓ 142/142 |
+| Birim testler (CI süzgeci, bütün projeler) | ✓ 4248/4248 |
+| Çözüm derlemesi, `dotnet format --verify-no-changes --severity error` | ✓ 0 hata, temiz |
+
+P2P açılışındaki son düzeltmeden sonra yeniden koşulanlar: çözüm derlemesi, biçim denetimi, iki kanal satırı (108), iki kanal API testleri ve 22 yineleme. Öteki satırlar ondan önceki koşulardandır.
 
 Öteki entegrasyon ve sözleşme testleri yerelde koşulmadı; CI koşar. `MarketplacePriceCheckJobTests` koşulmadı: fiyat işinin kodu değişmedi.
 
@@ -231,11 +297,11 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: **90 bozma, 89 kırmı
 4. **⚠ Arada değişen takas bağlantısı:** yenisi denetlenmemiştir, sipariş açılmaz (`STEAM_UNAVAILABLE`, deneme sayılmaz).
 5. **⚠ Fiyat ağın alt tutarının altındaysa** `NETWORK_NOT_SELLABLE`; `NETWORK_MIN_AMOUNT_NOT_MET` pratikte görülmez, çünkü yayın koşulu o ağı baştan eler.
 6. **⚠ Steam satıcı için "envanteri yok" derse** sipariş açılmaz ama ilan satışta kalır (T186'nın kuralı). Sıradaki alıcı da aynı cevabı alır.
-7. **⚠ Sıradaki teklif** açık sipariş sınırı dolu, işaretli ya da deneme engeli süren alıcıya da dönmez; alıcının onay beklediği satıcı atlanır.
+7. **⚠ Sıradaki teklif** açık sipariş sınırı dolu, işaretli, Steam hesabı çok yeni ya da deneme engeli süren alıcıya da dönmez; alıcının onay beklediği satıcı atlanır.
 8. **Satıcının Steam takas engeli satın almada yeniden okunmaz**; saklı sonuç kullanılır (yayın koşulu, en çok 48 saatlik). Onayda bakılması T195'tedir.
 9. **Onay süresi ayrı alan değildir**, `ApprovalDeadline` − `CreatedAt`'ten bulunur; dondurmadan sonra yanlış görünür. Geçiş açılmadı, T194'e not yazıldı.
 10. **`commission_rate` dörtten çok ondalıkla girilirse** sipariş satırında yuvarlanmış durur, tutar ham oranla hesaplanır. P2P'de de böyledir; tutarı etkilemez.
-11. **`NotificationRetryDuplicatesRow`** #470'te kapanıyor. Kolda bu olayı yayınlayan ilk kod budur; #470'in deneme kurulumundan önce birleşmesi gerekir.
+11. **`NotificationRetryDuplicatesRow`** #470 ile kapandı ve bu dala alındı; bu olayı yayınlayan ilk kod budur.
 12. **07 §1.1'in uç sayıları** kolda zaten tutarsız (94 ve 93 birlikte yazılı); dokunulmadı.
 
 ## Bilinen sınırlar
@@ -260,7 +326,7 @@ Her satır tek başına bozuldu, ilgili testler koşuldu: **90 bozma, 89 kırmı
 
 ## Commit & PR
 
-- Dal: `task/T193-siparis-verme`; T192'nin son commit'inden kesildi, #467 birleşince ilk commit'ten önce kolun ucuna (`653c6327`) alındı (iki taban içerik olarak aynı); push'tan önce #469'un üzerine (`21f8a002`) taşındı
+- Dal: `task/T193-siparis-verme`; T192'nin son commit'inden kesildi, #467 birleşince ilk commit'ten önce kolun ucuna (`653c6327`) alındı (iki taban içerik olarak aynı); push'tan önce #469'un üzerine (`21f8a002`) taşındı; kapanışta kol (`5f5ec352`, #470) birleştirildi
 - PR: #472 (`--base feature/pazar-yeri`)
 - CI: yönetici izler
 
