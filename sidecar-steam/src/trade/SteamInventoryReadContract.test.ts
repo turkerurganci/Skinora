@@ -12,24 +12,27 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
-import SteamCommunity from 'steamcommunity';
-import { SteamCommunityInventoryFetcher, buildInventoryResponse } from './InventoryService.js';
+import { HttpInventoryFetcher } from './HttpInventoryFetcher.js';
+import { buildInventoryResponse } from './InventoryService.js';
 
 /**
- * T125 — contract tests over the LIVE `steamcommunity` pagination consumer.
+ * T125 — contract tests over the LIVE inventory pagination consumer
+ * ({@link HttpInventoryFetcher}).
  *
- * Every other inventory test injects an {@link InventoryFetcher} double, which
- * means the actual reader of Steam's `more_items` / `last_assetid` protocol —
- * `steamcommunity`'s own loop — is never exercised. These tests stub the
- * library's HTTP layer instead of replacing the library, so the assertions land
- * on the real termination rule.
+ * The `InventoryService` tests inject an `InventoryFetcher` double, which
+ * means the actual reader of Steam's `more_items` / `last_assetid` protocol is
+ * not exercised there. These tests stub only `fetch`, so the assertions land on
+ * the real termination rule.
+ *
+ * T224: until then these ran over the `steamcommunity` package, which
+ * production had stopped using (F2). The package is gone; the staged Steam
+ * answers and every expectation are unchanged.
  *
  * Why it matters (T122 §4.2, finding B9): Steam omits `more_items` entirely on
- * the last page rather than sending `more_items: 0`. The library terminates on
- * `if (body.more_items)` — a truthiness test, which handles absence correctly.
- * A consumer that required the key, or compared it to `0`, would either reject
- * the final page or loop forever. These tests fail loudly if a library upgrade
- * changes that rule.
+ * the last page rather than sending `more_items: 0`. The reader terminates on
+ * a truthiness test, which handles absence correctly. A consumer that required
+ * the key, or compared it to `0`, would either reject the final page or loop
+ * forever. These tests fail loudly if a change breaks that rule.
  */
 
 const STEAM_ID = '76561198000000001';
@@ -52,39 +55,28 @@ interface CapturedRequest {
 }
 
 /**
- * Build a SteamCommunity whose HTTP layer serves `pages` in order, recording
- * what each request asked for. `httpRequest` is the single seam every
- * component call funnels through (`components/http.js`).
+ * Build a `fetch` that serves `pages` in order, recording what each request
+ * asked for. `fetchImpl` is the single seam every page read funnels through.
  */
-function communityServing(pages: InventoryPage[]): {
-  community: SteamCommunity;
+function steamServing(pages: InventoryPage[]): {
+  fetchImpl: typeof fetch;
   requests: CapturedRequest[];
 } {
   const requests: CapturedRequest[] = [];
-  const community = new SteamCommunity();
-
-  const stub = (
-    options: { uri: string; qs?: { start_assetid?: string } },
-    callback: (err: Error | null, response: unknown, body: unknown) => void,
-  ): void => {
+  const fetchImpl = async (input: unknown): Promise<Response> => {
     const index = requests.length;
-    requests.push({ uri: options.uri, startAssetId: options.qs?.start_assetid });
+    const url = new URL(String(input));
+    requests.push({
+      uri: url.origin + url.pathname,
+      startAssetId: url.searchParams.get('start_assetid') ?? undefined,
+    });
     const page = pages[index];
     if (!page) {
-      callback(
-        new Error(`unexpected request #${index + 1} — only ${pages.length} page(s) staged`),
-        null,
-        null,
-      );
-      return;
+      throw new Error(`unexpected request #${index + 1} — only ${pages.length} page(s) staged`);
     }
-    // Async, like the real transport: a synchronous callback would mask
-    // re-entrancy problems in the library's recursive pagination.
-    setImmediate(() => callback(null, { statusCode: 200 }, page));
+    return new Response(JSON.stringify(page), { status: 200 });
   };
-
-  (community as unknown as { httpRequest: unknown }).httpRequest = stub;
-  return { community, requests };
+  return { fetchImpl: fetchImpl as typeof fetch, requests };
 }
 
 function asset(assetid: string, classid = '310776959', instanceid = '188530139') {
@@ -107,9 +99,9 @@ function description(classid = '310776959', instanceid = '188530139', overrides 
   };
 }
 
-describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => {
+describe('inventory pagination consumer (T125 — T122 §4.2 / B9)', () => {
   it('terminates when the last page OMITS more_items entirely', async () => {
-    const { community, requests } = communityServing([
+    const { fetchImpl, requests } = steamServing([
       {
         success: 1,
         assets: [asset('1'), asset('2')],
@@ -129,15 +121,34 @@ describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => 
       },
     ]);
 
-    const result = await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
 
     expect(requests).toHaveLength(2);
     expect(result.items.map((i) => String(i.assetid))).toEqual(['1', '2', '3']);
     expect(result.totalInventoryCount).toBe(3);
   });
 
+  it('terminates when more_items is absent even if the page carries last_assetid', async () => {
+    // Without this page a reader that compared `more_items` to `0` would stay
+    // green: on the pages above the missing `last_assetid` stops it as well.
+    const { fetchImpl, requests } = steamServing([
+      {
+        success: 1,
+        assets: [asset('1')],
+        descriptions: [description()],
+        last_assetid: '1',
+        total_inventory_count: 1,
+      },
+    ]);
+
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
+
+    expect(requests).toHaveLength(1);
+    expect(result.items).toHaveLength(1);
+  });
+
   it('follows last_assetid as the next page cursor', async () => {
-    const { community, requests } = communityServing([
+    const { fetchImpl, requests } = steamServing([
       {
         success: 1,
         assets: [asset('1')],
@@ -149,7 +160,7 @@ describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => 
       { success: 1, assets: [asset('2')], descriptions: [description()], total_inventory_count: 2 },
     ]);
 
-    await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
 
     expect(requests[0].startAssetId).toBeUndefined();
     expect(requests[1].startAssetId).toBe('1');
@@ -158,11 +169,11 @@ describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => 
   it('terminates on a single page that omits more_items (one-page inventory)', async () => {
     // The shape of the committed T122-B owner capture: total_inventory_count 1,
     // no more_items, no last_assetid. Exactly one request must be issued.
-    const { community, requests } = communityServing([
+    const { fetchImpl, requests } = steamServing([
       { success: 1, assets: [asset('1')], descriptions: [description()], total_inventory_count: 1 },
     ]);
 
-    const result = await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
 
     expect(requests).toHaveLength(1);
     expect(result.items).toHaveLength(1);
@@ -170,19 +181,21 @@ describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => 
   });
 
   it('reports total_inventory_count from the LAST page, covering every page', async () => {
-    const { community } = communityServing([
+    const { fetchImpl } = steamServing([
       {
         success: 1,
         assets: [asset('1')],
         descriptions: [description()],
         more_items: 1,
         last_assetid: '1',
-        total_inventory_count: 2,
+        // Differs from the last page on purpose: equal totals would not show
+        // which page the number came from.
+        total_inventory_count: 3,
       },
       { success: 1, assets: [asset('2')], descriptions: [description()], total_inventory_count: 2 },
     ]);
 
-    const result = await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
 
     // The short-read guard compares merged length against this number, so it
     // has to describe the whole inventory rather than the final page.
@@ -191,7 +204,7 @@ describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => 
   });
 
   it('merges asset_properties onto the assets of each page', async () => {
-    const { community } = communityServing([
+    const { fetchImpl } = steamServing([
       {
         success: 1,
         assets: [asset('1')],
@@ -210,7 +223,7 @@ describe('steamcommunity pagination consumer (T125 — T122 §4.2 / B9)', () => 
       },
     ]);
 
-    const result = await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
     const mapped = buildInventoryResponse(result.items);
 
     expect(mapped.items[0].assetProperties).toEqual([
@@ -250,7 +263,7 @@ describe('market_tradable_restriction trap (T125 — T122-B8, runbook §6.1)', (
   });
 
   it('reading the restriction as a lock misclassifies a free item', async () => {
-    const { community } = communityServing([
+    const { fetchImpl } = steamServing([
       {
         success: 1,
         assets: capture.assets,
@@ -260,7 +273,7 @@ describe('market_tradable_restriction trap (T125 — T122-B8, runbook §6.1)', (
       },
     ]);
 
-    const result = await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
     const raw = result.items[0] as unknown as { market_tradable_restriction: number };
 
     // What a consumer reading the restriction field WOULD conclude...
@@ -277,7 +290,7 @@ describe('market_tradable_restriction trap (T125 — T122-B8, runbook §6.1)', (
   });
 
   it('the mapped wire shape drops the restriction field', async () => {
-    const { community } = communityServing([
+    const { fetchImpl } = steamServing([
       {
         success: 1,
         assets: capture.assets,
@@ -286,7 +299,7 @@ describe('market_tradable_restriction trap (T125 — T122-B8, runbook §6.1)', (
       },
     ]);
 
-    const result = await new SteamCommunityInventoryFetcher(community).fetch(STEAM_ID, 'english');
+    const result = await new HttpInventoryFetcher({ fetchImpl }).fetch(STEAM_ID, 'english');
     const mapped = buildInventoryResponse(result.items);
 
     expect(mapped.items[0]).not.toHaveProperty('market_tradable_restriction');

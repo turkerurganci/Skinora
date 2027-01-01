@@ -312,31 +312,28 @@ jobs:
         working-directory: e2e
         run: npm ci && npx tsc --noEmit && npm run format:check && npm run lint
 
-      # npm audit — sidecar dependency advisories (WP18). Steam is ADVISORY
-      # (continue-on-error) permanently: it carries upstream-unfixable transitive
-      # criticals (request@2.88.2 / protobufjs) whose only npm "fix" is a
-      # destructive steam-user downgrade (owner accept-risk, see DEFERRED_BACKLOG).
-      # Blockchain is BLOCKING at --audit-level=critical (WP18 PR-2). Two
-      # non-breaking npm overrides cleared the fixable highs: ethers 6.17 (→ ws
-      # 8.21, GHSA-58qx) and form-data 4.0.6 (GHSA-hmw2 CRLF injection). The
-      # residual prod highs (axios + lodash, both under tronweb 5.3.5) have no
-      # non-breaking fix — npm offers only the breaking tronweb 6.x bump — so
-      # they are accept-risk + follow-up, and the gate is scoped to prod
-      # criticals (0 today). A new prod critical fails CI.
-      - name: Sidecar-steam npm audit (advisory)
+      # npm audit — sidecar dependency advisories (WP18, tightened in T224).
+      # Both services fail CI on any prod advisory of HIGH or above; neither
+      # carries an accepted one. Steam: the unfixable advisories came from the
+      # unused `steamcommunity` package, which is removed. TRON: tronweb stays
+      # on 5.3.5, which pins its dependencies exactly, so the patched versions
+      # within the same majors (axios, lodash, ws) are pinned in package.json >
+      # overrides. tronweb requires axios at runtime and the signing and HTTP
+      # behaviour was compared before/after (T224_REPORT) — repeat that
+      # comparison when a new advisory forces another axios bump.
+      - name: Sidecar-steam npm audit (blocking — prod highs)
         working-directory: sidecar-steam
-        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Sidecar-blockchain npm audit (blocking — prod criticals)
+      - name: Sidecar-blockchain npm audit (blocking — prod highs)
         working-directory: sidecar-blockchain
-        run: npm audit --omit=dev --audit-level=critical
+        run: npm audit --omit=dev --audit-level=high
 
       # T150 — the Ethereum service starts clean (0 prod advisories, 2026-10-18;
-      # ethers 6.17.0 + express 4.22.3 + pino + prom-client), so its gate is
-      # stricter than the TRON service's: any prod advisory of HIGH or above
-      # fails CI. It signs with keys of its own; a high in its tree is not
-      # accept-risk by default.
+      # ethers 6.17.0 + express 4.22.3 + pino + prom-client), and its gate is
+      # the same as the other two: any prod advisory of HIGH or above fails CI.
+      # It signs with keys of its own; a high in its tree is not accept-risk by
+      # default.
       - name: Sidecar-ethereum npm audit (blocking — prod highs)
         working-directory: sidecar-ethereum
         run: npm audit --omit=dev --audit-level=high

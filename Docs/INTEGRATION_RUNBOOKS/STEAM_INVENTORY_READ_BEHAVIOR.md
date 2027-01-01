@@ -359,6 +359,7 @@ kendisinden ölçülür. Bu kapı `DEPLOY_RUNBOOK` launch checklist'ine bağlanm
 > asset_properties` birleştirmesini **kendi içinde** yapıp `CEconItem[]` döndürür (`components/users.js`).
 > Kütüphanenin **public API'ı** ham gövdeyi vermez; erişilebilir en zengin katman `CEconItem`'dır ve
 > `asset_properties` orada mevcuttur (`classes/CEconItem.js:89-91`).
+> *(Bugün: okuyucu F2'den beri `HttpInventoryFetcher`; kütüphane T224'te bağımlılıklardan kaldırıldı.)*
 >
 > *(Düzeltme — T125 doğrulaması, 2026-08-14: bu satır önce "ham JSON hiçbir noktada dışarı verilmez"
 > diyordu. Bu **fazla kesin**: `SteamCommunity.prototype.httpRequest` değiştirilebilir bir seam'dir ve ham

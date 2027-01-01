@@ -32,9 +32,10 @@ import { withSteamRequestHeaders } from '../steamRequestHeaders.js';
  * </para>
  *
  * <para>
- * The anonymous `steamcommunity` instance (trade/InventoryService.ts) never
- * receives these cookies — that library has write methods (accept/decline
- * offers, profile edits) a logged-in instance could reach.
+ * The anonymous inventory reader (trade/HttpInventoryFetcher.ts) never receives
+ * these cookies. The `steamcommunity` library — whose write methods
+ * (accept/decline offers, profile edits) a logged-in instance could reach — is
+ * not a dependency since T224, and noOfferSending.test.ts keeps it out.
  * </para>
  */
 
