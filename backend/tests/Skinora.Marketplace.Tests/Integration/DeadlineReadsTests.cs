@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -135,43 +134,5 @@ public class DeadlineReadsTests : ClosingTestBase
         Assert.Equal(MARKETPLACE_CLOSED, (await ReadOrderAsync(work.Late.Id)).CloseReason);
         Assert.Empty(await FaultsAsync());
         Assert.Empty(await EventsAsync<MarketplaceOrderApprovalReminderEvent>());
-    }
-
-    /// <summary>
-    /// The <paramref name="number"/>th command outside a transaction fails as a deadlock's victim
-    /// does, and the same command after it until it has failed <paramref name="times"/> times.
-    /// </summary>
-    private sealed class PlainReadVictim(int number, int times) : DbCommandInterceptor
-    {
-        private int _seen;
-        private int _failed;
-
-        /// <summary>The command that was chosen; null when there were not so many.</summary>
-        public string? Text { get; private set; }
-
-        private void Count(DbCommand command)
-        {
-            if (command.Transaction is not null) return;
-            if (++_seen == number) Text = command.CommandText;
-            if (Text is null || command.CommandText != Text || _failed >= times) return;
-            _failed++;
-            throw VictimAt.Error();
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            Count(command);
-            return ValueTask.FromResult(result);
-        }
-
-        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
-        {
-            Count(command);
-            return ValueTask.FromResult(result);
-        }
     }
 }

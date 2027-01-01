@@ -17,6 +17,7 @@ using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Application.Orders;
 using Skinora.Marketplace.Domain.Entities;
 using Skinora.Marketplace.Tests.Common;
+using Skinora.Platform.Application.Audit;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
@@ -454,6 +455,74 @@ public class MarketOrderStopTests : MarketReadTestBase
             Assert.True((await recovery.RunAsync(default)).ExtensionApplied));
 
         Assert.InRange((await ReadOrderAsync()).ApprovalDeadline, before.AddMinutes(10), before.AddMinutes(12));
+    }
+
+    /// <summary>
+    /// Doğrulama S4-2 — the recovery fails at the transactions, before, while or after it writes
+    /// their times. The error goes on as before; the order is not closed for an end that is too
+    /// early, gets its ten minutes once, and not again from a backend that starts a second time
+    /// before the first one's heart beat.
+    /// </summary>
+    [Theory]
+    [InlineData("FROM [Transactions]", false)]
+    [InlineData("UPDATE [Transactions]", false)]
+    [InlineData("UPDATE [SystemHeartbeats]", false)]
+    [InlineData("FROM [Transactions]", true)]
+    [InlineData("UPDATE [Transactions]", true)]
+    [InlineData("UPDATE [SystemHeartbeats]", true)]
+    public async Task A_Recovery_That_Fails_At_The_Transactions_Still_Gives_The_Order_Its_Time_Once(
+        string failing, bool startsAgain)
+    {
+        _ = Services;
+        await SaveSaleAsync(DateTime.UtcNow.AddMinutes(30));
+        var end = DateTime.UtcNow.AddMinutes(-1);
+        await ChangeAsync(async db =>
+        {
+            await db.Set<MarketplaceOrder>().ExecuteUpdateAsync(s => s.SetProperty(o => o.ApprovalDeadline, end));
+            await db.Set<SystemHeartbeat>().ExecuteUpdateAsync(s =>
+                s.SetProperty(h => h.LastHeartbeat, DateTime.UtcNow.AddMinutes(-10)));
+        });
+
+        var owed = new OwedOrderTime();
+        var error = await Record.ExceptionAsync(() => RecoverAsync(owed, new FailingSql(failing)));
+        Assert.IsType<InvalidDataException>(error?.GetBaseException());
+        if (startsAgain)
+        {
+            owed = new OwedOrderTime();
+            await RecoverAsync(owed);
+        }
+        for (var run = 0; run < 2; run++)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            await ActivatorUtilities.CreateInstance<OrderDeadlines>(
+                scope.ServiceProvider, ActivatorUtilities.CreateInstance<WaitingOrderTimeouts>(scope.ServiceProvider, owed))
+                .RunAsync(default);
+        }
+
+        var order = await ReadOrderAsync();
+        Assert.Equal(MarketplaceOrderStatus.AWAITING_SELLER, order.Status);
+        Assert.InRange(order.ApprovalDeadline, end.AddMinutes(10), end.AddMinutes(12));
+    }
+
+    /// <summary>The pass a backend makes when it starts, with the debts of that process.</summary>
+    private async Task RecoverAsync(OwedOrderTime owed, params IInterceptor[] interceptors)
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(ConnectionString).AddInterceptors(interceptors).Options);
+        await using var scope = Services.CreateAsyncScope();
+        T With<T>(params object[] parts) => ActivatorUtilities.CreateInstance<T>(scope.ServiceProvider, [db, .. parts]);
+        await With<RestartRecoveryService>(
+            With<TimeoutSchedulingService>(), With<AuditLogger>(), With<WaitingOrderTimeouts>(owed)).RunAsync(default);
+    }
+
+    private sealed class FailingSql(string text) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains(text, StringComparison.Ordinal)
+                ? throw new InvalidDataException()
+                : ValueTask.FromResult(result);
     }
 
     /// <summary>

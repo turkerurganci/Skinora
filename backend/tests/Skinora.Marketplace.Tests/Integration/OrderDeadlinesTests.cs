@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Skinora.Marketplace.Application.Orders;
 using Skinora.Marketplace.Domain.Entities;
+using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Persistence;
@@ -142,6 +143,20 @@ public class OrderDeadlinesTests : ClosingTestBase
         await using var services = Closing();
         await RunDeadlinesAsync(services);
         Assert.Equal(10, Assert.Single(await RemindersAsync()).RemainingMinutes);
+    }
+
+    /// <summary>Doğrulama S4-7 (47) — a deadlock's victim is made again in the same run, and still reminds once.</summary>
+    [Fact]
+    public async Task A_Reminder_That_Was_A_Deadlocks_Victim_Is_Sent_By_The_Same_Run()
+    {
+        await using var services = Closing(null, new BeforeSql(
+            "[ApprovalReminderSentAt] = @", () => throw VictimAt.Error(), times: 1));
+        await WaitAsync();
+        Clock.Advance(TimeSpan.FromMinutes(20));
+
+        await RunDeadlinesAsync(services);
+
+        Assert.Single(await RemindersAsync());
     }
 
     // ---------------- twice, or half ----------------
@@ -447,6 +462,19 @@ public class OrderDeadlinesTests : ClosingTestBase
         await AssertClosedOnceAsync(order.Id, SELLER_NO_RESPONSE);
     }
 
+    /// <summary>Doğrulama S4-7 (23) — what was given back at once is not owed on top of it.</summary>
+    [Fact]
+    public async Task What_Was_Given_Back_Is_Not_Owed()
+    {
+        await using var services = Closing();
+        var order = await WaitAsync();
+        await ClockAsync(services, t => t.ExtendAsync(TimeSpan.FromHours(2), default));
+
+        await RunDeadlinesAsync(services);
+
+        Assert.Equal(order.ApprovalDeadline.AddHours(2), (await ReadOrderAsync(order.Id)).ApprovalDeadline);
+    }
+
     /// <summary>Two runs at the same moment give the time back once.</summary>
     [Fact]
     public async Task What_Is_Owed_Is_Paid_Once()
@@ -507,6 +535,85 @@ public class OrderDeadlinesTests : ClosingTestBase
         var after = await ReadOrderAsync(order.Id);
         Assert.Equal((MarketplaceOrderStatus.AWAITING_SELLER, TimeoutFreezeReason.MAINTENANCE, 1800),
             (after.Status, after.TimeoutFreezeReason, after.TimeoutRemainingSeconds));
+    }
+
+    /// <summary>
+    /// Doğrulama S4-3 — the maintenance is over, but a backend that has just started does not know
+    /// Steam yet: the clock waits for the answer, whoever is told of the end. "Fine" starts it;
+    /// an outage keeps it standing, for its own reason.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task The_End_Of_A_Maintenance_Waits_Until_Steam_Is_Known(bool byTheSwitch, bool isOutage)
+    {
+        await using var services = Closing();
+        var order = await WaitAsync();
+        // Long ago it was not known either; that does not count against the wait now.
+        Stops.Now = new PlatformStops(Maintenance: false, SteamOutage: null);
+        await RunDeadlinesAsync(services);
+        Stops.Now = new PlatformStops(Maintenance: true, SteamOutage: false);
+        await RunDeadlinesAsync(services);
+        Clock.Advance(TimeSpan.FromHours(1));
+
+        Stops.Now = new PlatformStops(Maintenance: false, SteamOutage: null);
+        if (byTheSwitch) await ResumeAsync(services, TimeoutFreezeReason.MAINTENANCE);
+        else await RunDeadlinesAsync(services);
+        Clock.Advance(TimeSpan.FromMinutes(3));
+        await RunDeadlinesAsync(services);
+        Assert.Equal((Now, TimeoutFreezeReason.MAINTENANCE, 1800), await StoppedAsync(order));
+
+        Stops.Now = new PlatformStops(Maintenance: false, SteamOutage: isOutage);
+        await RunDeadlinesAsync(services);
+
+        Assert.Equal(isOutage ? (Current, TimeoutFreezeReason.STEAM_OUTAGE, 1800) : (null, null, null), await StoppedAsync(order));
+        if (!isOutage) Assert.Equal(Current.AddMinutes(30), (await ReadOrderAsync(order.Id)).ApprovalDeadline);
+    }
+
+    /// <summary>Nobody watches Steam, or nobody can tell: the order does not wait for ever, only ten minutes.</summary>
+    [Fact]
+    public async Task A_Steam_That_Stays_Unknown_Holds_The_Clock_Ten_Minutes()
+    {
+        await using var services = Closing();
+        var order = await WaitAsync();
+        await FreezeAsync(services, TimeoutFreezeReason.MAINTENANCE);
+        Clock.Advance(TimeSpan.FromHours(1));
+        Stops.Now = new PlatformStops(Maintenance: false, SteamOutage: null);
+        await RunDeadlinesAsync(services);
+        Clock.Advance(TimeSpan.FromMinutes(10) - Second);
+        await RunDeadlinesAsync(services);
+        Assert.Equal((Now, TimeoutFreezeReason.MAINTENANCE, 1800), await StoppedAsync(order));
+
+        Clock.Advance(Second);
+        await RunDeadlinesAsync(services);
+
+        Assert.Equal((null, null, null), await StoppedAsync(order));
+        Assert.Equal(Current.AddMinutes(30), (await ReadOrderAsync(order.Id)).ApprovalDeadline);
+    }
+
+    /// <summary>The ten minutes count from when Steam was lost sight of, not from the end of the maintenance.</summary>
+    [Fact]
+    public async Task What_Was_Unknown_All_Along_Does_Not_Hold_The_Clock_Again()
+    {
+        await using var services = Closing();
+        var order = await WaitAsync();
+        Stops.Now = new PlatformStops(Maintenance: true, SteamOutage: null);
+        await RunDeadlinesAsync(services);
+        Clock.Advance(TimeSpan.FromHours(1));
+        await RunDeadlinesAsync(services);
+
+        Stops.Now = new PlatformStops(Maintenance: false, SteamOutage: null);
+        await ResumeAsync(services, TimeoutFreezeReason.MAINTENANCE);
+
+        Assert.Equal((null, null, null), await StoppedAsync(order));
+    }
+
+    private async Task<(DateTime?, TimeoutFreezeReason?, int?)> StoppedAsync(MarketplaceOrder order)
+    {
+        var now = await ReadOrderAsync(order.Id);
+        return (now.TimeoutFrozenAt, now.TimeoutFreezeReason, now.TimeoutRemainingSeconds);
     }
 
     /// <summary>Inside the caller's transaction the stop belongs to it; outside, an error stays here (O1).</summary>

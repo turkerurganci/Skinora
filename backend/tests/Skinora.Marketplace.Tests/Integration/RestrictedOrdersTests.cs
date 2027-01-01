@@ -230,15 +230,18 @@ public class RestrictedOrdersTests : ClosingTestBase
 
     /// <summary>
     /// ⚠ GÜVENLİK — an order that closed after the address was listed, still names its owner,
-    /// whatever it closed for; one that had closed a moment before does not.
+    /// whatever it closed for. A closing is stamped when it begins, so one that closed up to a
+    /// minute before counts too; an older one does not.
     /// </summary>
     [Theory]
     [InlineData(SellerPayout, 0, ACCOUNT_RESTRICTED, true)]
     [InlineData(BuyerRefund, 0, ACCOUNT_RESTRICTED, true)]
     [InlineData(SellerPayout, 90, SELLER_NO_RESPONSE, true)]
     [InlineData(BuyerRefund, 90, BUYER_WITHDREW, true)]
-    [InlineData(SellerPayout, -1, ACCOUNT_RESTRICTED, false)]
-    [InlineData(BuyerRefund, -1, BUYER_WITHDREW, false)]
+    [InlineData(SellerPayout, -1, SELLER_SALES_BAN, true)]
+    [InlineData(BuyerRefund, -60, BUYER_WITHDREW, true)]
+    [InlineData(SellerPayout, -61, ACCOUNT_RESTRICTED, false)]
+    [InlineData(BuyerRefund, -61, BUYER_WITHDREW, false)]
     public async Task The_Owner_Is_Found_Behind_An_Order_That_Closed_Since(
         string address, int secondsAfterTheListing, MarketplaceOrderCloseReason reason, bool isFound)
     {

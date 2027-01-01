@@ -215,6 +215,9 @@ public class OrderSanctionsScanTests : MarketReadTestBase
         // Listed while the order holds another address, so the first listing finds nobody.
         await PinAsync(BlockchainNetwork.ETHEREUM, sellers: true, MarketplaceSeed.EthereumAddress.ToLowerInvariant());
         Assert.Equal(AddSanctionedAddressStatus.Added, await ListAsync(BlockchainNetwork.ETHEREUM));
+        await ChangeAsync(db => db.Set<Platform.Domain.Entities.SanctionedAddress>().ExecuteUpdateAsync(s => s
+            .SetProperty(a => a.ListedAt, a => a.ListedAt.AddMinutes(-10))
+            .SetProperty(a => a.CreatedAt, a => a.CreatedAt.AddMinutes(-10))));
         if (!endedDuringTheFirst) await UnlistAsync();
         await CloseOrderAsync();
         await PinAsync(BlockchainNetwork.ETHEREUM, sellers: true);
@@ -247,6 +250,7 @@ public class OrderSanctionsScanTests : MarketReadTestBase
         Assert.Empty(await FlaggedAsync());
     }
 
+    /// <summary>Two minutes ago: longer than a closing may take (05 §12.6).</summary>
     private Task CloseOrderAsync() => ChangeAsync(async db =>
     {
         await db.Set<MarketplaceListing>().ExecuteUpdateAsync(s => s
@@ -255,7 +259,7 @@ public class OrderSanctionsScanTests : MarketReadTestBase
         await db.Set<MarketplaceOrder>().ExecuteUpdateAsync(s => s
             .SetProperty(o => o.Status, MarketplaceOrderStatus.CLOSED)
             .SetProperty(o => o.CloseReason, MarketplaceOrderCloseReason.BUYER_WITHDREW)
-            .SetProperty(o => o.ClosedAt, DateTime.UtcNow));
+            .SetProperty(o => o.ClosedAt, DateTime.UtcNow.AddMinutes(-2)));
     });
 
     // ---------------- stand-ins ----------------

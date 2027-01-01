@@ -154,6 +154,20 @@ public class BuyerLimitTests : BuyingTestBase
         Placed(await BuyAsync(services));
     }
 
+    /// <summary>Doğrulama S4-7 (13) — the same for the orders that were not paid, up to the very end of the ban (T197).</summary>
+    [Fact]
+    public async Task A_Ban_Settles_The_Unpaid_Orders_Too()
+    {
+        await using var services = Buying();
+        await ChangeAccountAsync(a => a.BuyerBannedUntil = Now.AddHours(1), Buyer.Id);
+        foreach (var minutes in new[] { -60, -30, 60 })
+            await SavePurchaseAsync(TransactionStatus.CANCELLED_TIMEOUT, Now.AddMinutes(minutes));
+        await AssertBannedAsync(services, Now.AddHours(1));
+
+        Clock.Advance(TimeSpan.FromHours(1));
+        Placed(await BuyAsync(services));
+    }
+
     private async Task AssertBannedAsync(Microsoft.Extensions.DependencyInjection.ServiceProvider services, DateTime until)
     {
         var steamReads = Steam.Purchases.Count;

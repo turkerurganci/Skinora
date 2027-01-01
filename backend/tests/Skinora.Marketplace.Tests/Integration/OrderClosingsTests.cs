@@ -86,6 +86,29 @@ public class OrderClosingsTests : ClosingTestBase
         Assert.Equal(expected.Next ? NextPrice : null, told.NextOfferPrice);
     }
 
+    /// <summary>
+    /// Doğrulama S4-7 (14) — the order that closes does not count as waiting when the next offer
+    /// is looked for: neither for the buyer's open orders nor for the one order per seller.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_Order_That_Ends_Does_Not_Stand_In_The_Way_Of_The_Next_Offer(bool isOfTheSameSeller)
+    {
+        await using var services = Closing();
+        var order = await WaitAsync();
+        if (!isOfTheSameSeller)
+        {
+            // With this one the buyer's three open orders.
+            for (var i = 1; i <= 2; i++) await WaitAsync(sellerId: (await SaveSellerAsync(i)).Id);
+        }
+        await OnSaleAsync(isOfTheSameSeller ? Seller.Id : (await SaveSellerAsync(3)).Id, NextPrice);
+
+        await CloseAsync(services, order.Id, STEAM_UNAVAILABLE);
+
+        Assert.Equal(NextPrice, Assert.Single(await ClosedEventsAsync()).NextOfferPrice);
+    }
+
     /// <summary>Everything of the seller's is hidden until the seller comes back; the listing is on sale but not seen.</summary>
     [Theory]
     [InlineData(SELLER_NO_RESPONSE, MarketplaceListingsHiddenReason.NO_RESPONSE)]

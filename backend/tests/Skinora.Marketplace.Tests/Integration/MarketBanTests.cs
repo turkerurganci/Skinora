@@ -270,6 +270,35 @@ public class MarketBanTests : ClosingTestBase
         }
     }
 
+    /// <summary>
+    /// Doğrulama S4-7 (15, 37) — what ends at the very end of a ban belongs to it; a second later
+    /// it is the first of a new count. Seen with a limit of one.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 0, false)]
+    [InlineData(true, 1, true)]
+    [InlineData(false, 0, false)]
+    [InlineData(false, 1, true)]
+    public async Task The_Last_Moment_Of_A_Ban_Still_Belongs_To_It(bool isSeller, int secondsAfter, bool isBanned)
+    {
+        foreach (var key in new[]
+                 { "marketplace.seller_ban_distinct_buyers", "marketplace.seller_ban_event_count", "marketplace.buyer_preapproval_close_limit_new_account", "marketplace.buyer_preapproval_close_limit" })
+            await SetAsync(key, "1");
+        await using var services = Closing();
+        var id = isSeller ? Seller.Id : Buyer.Id;
+        await ChangeAccountAsync(a =>
+        {
+            if (isSeller) (a.SalesBannedUntil, a.SalesFaultsCountedFrom) = (Now, Now);
+            else a.BuyerBannedUntil = Now;
+        }, id);
+        Clock.Advance(TimeSpan.FromSeconds(secondsAfter));
+
+        await CloseAsync(services, (await WaitAsync()).Id, isSeller ? SELLER_REJECTED : BUYER_WITHDREW);
+
+        var account = await AccountAsync(id);
+        Assert.Equal(isBanned ? Current.AddHours(24) : Now, isSeller ? account.SalesBannedUntil : account.BuyerBannedUntil);
+    }
+
     /// <summary>For T197, which ends the orders the buyer did not pay: the same ban, by the same count.</summary>
     [Fact]
     public async Task Unpaid_Orders_Ban_Through_The_Same_Door()

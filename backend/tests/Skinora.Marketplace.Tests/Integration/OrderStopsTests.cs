@@ -228,6 +228,50 @@ public class OrderStopsTests : ClosingTestBase
         Stopped(await WithdrawAsync(services, order));
     }
 
+    /// <summary>Doğrulama S4-7 (31) — 05 §12.5: each read outside the lock can be a deadlock's victim; nobody notices.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Whichever_Read_Is_The_Victim_The_Answer_Is_The_Same(bool bySeller)
+    {
+        var read = 1;
+        for (var reached = true; reached; read++)
+        {
+            var order = await WaitAsync(
+                (await SaveBuyerAsync(read)).Id, (await SaveSellerAsync(read)).Id);
+            var victim = new PlainReadVictim(read, times: 1);
+            await using var services = Closing(null, victim);
+
+            var answer = bySeller ? await RejectAsync(services, order) : await WithdrawAsync(services, order);
+
+            Assert.True(answer.Value is not null, $"read {read}: {answer.Refusal?.Code}: {victim.Text}");
+            await AssertClosedOnceAsync(order.Id, bySeller ? SELLER_REJECTED : BUYER_WITHDREW);
+            reached = victim.Text is not null;
+        }
+        Assert.InRange(read, 7, 100);
+    }
+
+    /// <summary>
+    /// Doğrulama S4-7 (35) — a listing that came back after its last day is over for the seller
+    /// though no job has closed it yet, like in the panel (07 §13.6).
+    /// </summary>
+    [Theory]
+    [InlineData(0, "CLOSED")]
+    [InlineData(1, "ACTIVE")]
+    public async Task The_Seller_Sees_A_Listing_Closed_From_Its_Last_Moment(int secondsLeft, string status)
+    {
+        await using var services = Closing();
+        var order = await WaitAsync();
+        await CloseAsync(services, order.Id, BUYER_WITHDREW);
+        await ChangeAsync(db => db.Set<MarketplaceListing>().Where(l => l.Id == order.ListingId)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.ExpiresAt, Current.AddSeconds(secondsLeft))));
+
+        var listing = (await WithAsync<OrderViews, MarketOrderDto>(services, v => v.ForSellerAsync(order.Id, default))).Listing!;
+
+        Assert.Equal(status, listing.Status);
+        Assert.Empty(listing.HiddenReasons);
+    }
+
     /// <summary>"Buy" through to the refusal, both with the real code.</summary>
     [Fact]
     public async Task An_Order_That_Was_Just_Bought_Is_Withdrawn_And_Bought_Again()
