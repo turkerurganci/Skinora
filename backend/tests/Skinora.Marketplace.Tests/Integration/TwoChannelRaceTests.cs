@@ -8,6 +8,7 @@ using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Application.Listings;
 using Skinora.Marketplace.Application.Selling;
 using Skinora.Marketplace.Domain.Entities;
+using Skinora.Marketplace.Tests.Common;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Lifecycle;
@@ -326,6 +327,17 @@ public class TwoChannelRaceTests : BuyingTestBase
         Assert.Equal(1, Inventory.Reads);
         Assert.Equal(1, await CountAsync<Transaction>());
         Assert.Equal(1, await CountAsync<TransactionHistory>());
+    }
+
+    /// <summary>T193 — the look at the account row, before the lock, waits for a purchase too.</summary>
+    [Fact]
+    public async Task A_Private_Sale_Whose_First_Look_At_The_Account_Is_The_Victim_Is_Opened()
+    {
+        await using var services = Services(null, new BeforeSql(
+            "FROM [MarketplaceAccounts]", () => throw VictimAt.Error(), times: Retries));
+
+        Assert.Equal(CreateTransactionStatus.Created, (await OpenP2PAsync(services)).Status);
+        Assert.Equal(1, Inventory.Reads);
     }
 
     [Fact]

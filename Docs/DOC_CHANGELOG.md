@@ -209,7 +209,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-01 (**T193 — v3.96 (⚠ PARA):** §12.3.2: siparişin ilk geçişi `OrderPlacer`'da, denetimler iki kez aynı metotla. §12.5: "Satın al" iki tarafı kilitler; kilitten önce ve sonra neye bakıldığı, arada değişen takas bağlantısı — ⚠, en çok üç deneme ve "yoğun" — ⚠; kilitten önceki okumalar da kilitlenmede yeniden çalışır, Steam'e ikinci kez sorulmaz. §12.1, §12.9, §12.11 durum cümleleri. Kapanış: §12.5'te satıcının kilitten önceki okumaları da aynı kuralda; §12.11'de takas denetimi istemcilerinin hata logu P2P'den kalan istisna.)
+2027-01-01 (**T193 — v3.96 (⚠ PARA):** §12.3.2: siparişin ilk geçişi `OrderPlacer`'da, denetimler iki kez aynı metotla. §12.5: "Satın al" iki tarafı kilitler; kilitten önce ve sonra neye bakıldığı, arada değişen takas bağlantısı — ⚠, en çok üç deneme ve "yoğun" — ⚠; kilitten önceki okumalar da kilitlenmede yeniden çalışır, Steam'e ikinci kez sorulmaz. §12.1, §12.9, §12.11 durum cümleleri. Kapanış: §12.5'te satıcının kilitten önceki okumaları ve P2P açılışındaki hesap satırına bakış da aynı kuralda; §12.11'de takas denetimi istemcilerinin hata logu P2P'den kalan istisna.)
 
 2026-12-31 (**yarıda hata veren olayın çift kaydı — v3.95 (⚠ PARA; PR #470):** §5.1'e "Yarıda hata veren olay": her olay kendi iş birimidir, hata veren tüketicinin kayıtları yazılmaz, biten tüketicininki korunur, kaydetme hatası yalnız o olayındır, veritabanı yoksa tur biter. §7.6 madde 1: satır artık tur sonunda değil, tüketicisiyle birlikte yazılır. Doğrulama tur 1 sonrası: açılmayan iade o olay için kesindir; bağlantı koptuysa tur bitebilir.)
 

@@ -28,8 +28,18 @@ public sealed class ItemReservationGuard : IItemReservationGuard
         _clock = clock;
     }
 
+    /// <remarks>
+    /// Before the lock, in a scope of its own, and it waits for a purchase that holds the row:
+    /// the marketplace added this read to P2P, so its deadlocks are not P2P's to fail on (T193).
+    /// </remarks>
     public Task PrepareAsync(Guid sellerId, CancellationToken cancellationToken) =>
-        _accounts.EnsureAsync(sellerId, cancellationToken);
+        DeadlockRetry.RunAsync(
+            async ct =>
+            {
+                await _accounts.EnsureAsync(sellerId, ct);
+                return true;
+            },
+            cancellationToken);
 
     public async Task<ItemReservation> ReserveForPrivateSaleAsync(
         Guid sellerId, string itemAssetId, CancellationToken cancellationToken)
