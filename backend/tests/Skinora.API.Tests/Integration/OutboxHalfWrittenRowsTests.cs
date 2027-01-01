@@ -15,6 +15,8 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Skinora.API.Outbox;
 using Skinora.API.Tests.Common;
+using Skinora.Fraud.Application.Account;
+using Skinora.Marketplace;
 using Skinora.Notifications;
 using Skinora.Notifications.Domain.Entities;
 using Skinora.Notifications.Infrastructure.DeliveryJobs;
@@ -32,6 +34,7 @@ using Skinora.Shared.Persistence;
 using Skinora.Shared.Persistence.Outbox;
 using Skinora.Shared.Tests.Integration;
 using Skinora.Transactions.Application.GasFee;
+using Skinora.Transactions.Application.Lifecycle;
 using Skinora.Transactions.Application.Reputation;
 using Skinora.Transactions.Application.Transfers;
 using Skinora.Transactions.Domain.Entities;
@@ -681,6 +684,9 @@ public sealed partial class OutboxHalfWrittenRowsTests : IntegrationTestBase
             services.AddScoped<INotificationHandler<PaymentRefundToBuyerRequestedEvent>, PaymentRefundToBuyerConsumer>();
             services.AddScoped<INotificationHandler<HalfWrittenTestEvent>, FinishingTestConsumer>();
             services.AddScoped<INotificationHandler<HalfWrittenTestEvent>, MisbehavingTestConsumer>();
+            // The scan also finds the marketplace's consumer of a suspension (T191).
+            services.AddMarketplaceModule();
+            services.AddScoped<IFlaggedAccountsQuery, FlaggedAccountsQuery>();
             services.AddOutboxModule(configuration);
 
             services.Replace(ServiceDescriptor.Singleton<IDistributedLockProvider, InMemoryDistributedLockProvider>());
