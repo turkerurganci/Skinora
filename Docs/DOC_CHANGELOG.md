@@ -207,6 +207,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2026-12-31 (**yarıda hata veren olayın çift kaydı — v3.95 (⚠ PARA; PR #470):** §5.1'e "Yarıda hata veren olay": her olay kendi iş birimidir, hata veren tüketicinin kayıtları yazılmaz, biten tüketicininki korunur, kaydetme hatası yalnız o olayındır, veritabanı yoksa tur biter. §7.6 madde 1: satır artık tur sonunda değil, tüketicisiyle birlikte yazılır. Doğrulama tur 1 sonrası: açılmayan iade o olay için kesindir; bağlantı koptuysa tur bitebilir.)
+
 2026-12-31 (**T191 kapanışı — v3.94:** §12.12: hesap koşulunun üç kaynağı tek nedendir, en erken başlayan bildirir; ayrı nedenler ayrı bildirilir — ⚠. §12.8: ömür işi beş hatadan sonra baştan başlar. §12.9: MK18 de envanter okur. §12.3.1 ve §12.12: satıcı incelemesinin gizlenme olayı da tek kapıdan çıkar.)
 
 2026-12-31 (**T191 — v3.94:** §12.5: satıcı panelinin yazmaları da hesap kilidi altında. §12.8: ilan ömrü işinin ayrıntısı (tek olayda toplama, kapalıyken ve askıda bildirim yok, parça ve hata yalıtımı) — ⚠. §12.12: gizlenme olayını hangi görev, ne zaman yayınlar; Mobile Authenticator'da bildirim yok — ⚠. §12.13: kapalıyken panel açık.)
@@ -709,6 +711,8 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2026-12-31 (**yarıda hata veren olayın çift kaydı (v1.11; ⚠ PARA; PR #470):** §9.3'e "Tüketici yazarken" tablosu: kaydı dağıtıcı yapar; kendi kaydını yapan, `ExecuteUpdate` kullanan, işlem açan ve dışarı çağrı yapan tüketicinin uyacağı kurallar. Doğrulama tur 1 sonrası: örnek tüketici artık `SaveChanges` çağırmaz; kendi kaydını yapan işaretini onunla aynı anda yazar.)
+
 2026-12-29 (**T223 (v1.10; ⚠ PARA):** §13.4 yeniden yazıldı: "zincir kırılmaz" ve "kilit tekilliği sağlar" yanlıştı; zincirin koptuğu iki yol, bekçi, kuşak numarası, katalog. Örnek kod gerçeğe uyduruldu. §13.5'e "Gecikmeli iş kaybolabilir" satırı.)
 
 2026-12-29 (**T182 (v1.9):** §4 klasör ağacına `Skinora.Marketplace` ve test projesi.)
@@ -734,6 +738,8 @@
 2026-10-17 (**T141 — çok ağlı ödeme** (11 §F8 K1–K3): §2.2 ve §4 — **yalnız USDT**, ağlar **TRON + Ethereum**, satıcı kabul ettiği ağları seçer, para aynı ağda kalır; ağ ücreti dağılımı (K8); §3.2 ve §6 — Ethereum kapsamdan çıktı, Arbitrum/Avalanche açılış sonrası ayrı karar.) · 2026-10-02 (**§4** — eşzamanlı ödeme izleme kapasitesi satırı (TronGrid bütçesi, `T139-ActiveMonitorQuotaAlarm`)) · 2026-08-08
 
 ## 11_IMPLEMENTATION_PLAN.md
+
+2026-12-31 (**yarıda hata veren olayın çift kaydı (`plan/11_F10.md` v1.25; PR #470):** T193'teki çift bildirim notu kapandı; yeni tüketici 09 §9.3'e uyar. Kriter değişmedi. Ana dosya değişmedi.)
 
 2026-12-31 (**T191 kapanışı (`plan/11_F10.md` v1.24):** T212'ye not: siparişi süren ilanda yönetici notu — ⚠. Ana dosya değişmedi.)
 

@@ -25,8 +25,8 @@ internal static class TransactionCompletion
     /// <returns>False when the state machine refuses (no settlement clearance, reversed delivery).</returns>
     /// <exception cref="DbUpdateConcurrencyException">
     /// Another writer moved the row first. The entries of this attempt are taken
-    /// out of the context: the outbox dispatcher shares it, and a stale row left
-    /// behind would fail the save of its whole batch.
+    /// out of the context: the callers share it, and a stale row left behind
+    /// would fail their next save.
     /// </exception>
     public static async Task<bool> CompleteAsync(
         AppDbContext db, Transaction transaction, ILogger logger, CancellationToken cancellationToken)

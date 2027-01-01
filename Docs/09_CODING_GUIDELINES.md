@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.10** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-29 — T223: §13.4 kendini yenileyen işlerin tek kalması ve ölünce geri gelmesi; §13.5 gecikmeli işin kaybı. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.11** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — §9.3 dağıtıcı altında çalışan tüketicinin kuralları (⚠ PARA): kaydı dağıtıcı yapar, yarım kayıt düşer. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -957,16 +957,16 @@ public class TransactionCreatedNotificationHandler
         TransactionCreatedEvent @event, CancellationToken ct)
     {
         // Idempotency kontrolü
-        if (await _processedEventStore.ExistsAsync(@event.EventId, ct))
+        if (await _processedEventStore.ExistsAsync(@event.EventId, ConsumerName, ct))
             return; // Zaten işlenmiş — skip
 
         // İş mantığı
         await _notificationService.SendBuyerInvite(
             @event.TransactionId, @event.BuyerId, ct);
 
-        // İşlenmiş olarak kaydet (aynı transaction'da)
-        await _processedEventStore.MarkAsProcessedAsync(@event.EventId, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        // İşareti ekle. SaveChanges çağrılmaz: tüketici dönünce dağıtıcı
+        // işareti ve yukarıdaki kayıtları birlikte yazar (05 §5.1).
+        await _processedEventStore.MarkAsProcessedAsync(@event.EventId, ConsumerName, ct);
     }
 }
 ```
@@ -975,6 +975,17 @@ public class TransactionCreatedNotificationHandler
 > - Dış servislere yapılan çağrılarda `EventId` bazlı idempotency key gönderilmelidir (ör: bildirim servisinde `deduplicationId`).
 > - Dış çağrı idempotent değilse, önce `MarkAsProcessed` + `SaveChanges` yapılıp ardından dış çağrı fire-and-forget/outbox ile tetiklenmelidir (at-most-once tercih ediliyorsa).
 > - Hangi stratejinin uygulanacağı akışın iş gereksinimlerine bağlıdır — çift bildirim tolere edilebilir mi yoksa kesinlikle engellenmeli mi?
+
+**Tüketici yazarken (05 §5.1 "Yarıda hata veren olay", ⚠ PARA):**
+
+| Kural | Neden |
+|---|---|
+| Kaydı dağıtıcıya bırak: satırları ve `MarkAsProcessedAsync` işaretini ekle, `SaveChanges` çağırma (bildirim ve canlı güncelleme taban sınıfları böyledir) | Tüketici dönünce hepsi birlikte yazılır, hata verirse hiçbiri yazılmaz |
+| `SaveChanges`'i kendisi çağırmak zorunda olan tüketici, `ProcessedEvents` işaretini kendi kaydıyla **aynı** `SaveChanges`'te yazar ve başta o işarete bakar. İşaret yerine durum denetimi ya da teklik kısıtı ancak o dal bulunacak bir iz bırakıyorsa yeter (ör. açılan iadenin satırı, `COMPLETED` durumu) | Kendi kaydı geri alınmaz; sıradaki tüketici hata verirse olay yeniden gelir. İzi olmayan dal yeniden çalışır: ikinci alarm, hatta ters karar (`PaymentRefundToBuyerConsumer`, PR #470) |
+| Kendi kaydını yapan para tüketicisi, hiçbir şey yazmadan ve kimseye haber vermeden çıktığı dalda işaret yazmaz | Yeniden denemede güncel veriye göre karar verir; işaret, kimseye haber verilmemiş bir kararı dondururdu |
+| `ExecuteUpdate` / `ExecuteDelete` yalnız tekrarı zararsızsa kullanılır | Hemen yazılır, yarım olayla birlikte düşmez |
+| Kendi işlemini açan tüketici `await using` ile açar | Açık kalan işlem sıradaki olayların kayıtlarını içine alır |
+| HTTP çağrısı, canlı mesaj ve kuyruğa atma kayıttan önceyse, kayıt düşebilir | Teslim işi bu yüzden commit'ten sonra kuyruğa girer (05 §7.6) |
 
 ### 9.4 Value Object Kullanımı
 
