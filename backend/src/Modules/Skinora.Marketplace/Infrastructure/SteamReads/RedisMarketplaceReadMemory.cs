@@ -24,7 +24,7 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     public static readonly TimeSpan InventoryLifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>A slow Redis must not cost more than the read it saves. Changed only by tests.</summary>
-    public TimeSpan Patience { get; init; } = TimeSpan.FromMilliseconds(250);
+    public TimeSpan Patience { get; init; } = PatientRedis.DefaultPatience;
 
     /// <summary>Raise when <see cref="StoredInventory"/> or an item in it changes.</summary>
     private const int InventoryVersion = 2;
@@ -32,18 +32,11 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     private const string Restricted = "RESTRICTED";
     private const string Clear = "CLEAR";
 
-    private const string DropOtherTypes = @"
-        for i, key in ipairs(KEYS) do
-            local kind = redis.call('TYPE', key).ok
-            if kind ~= 'none' and kind ~= ARGV[i] then redis.call('DEL', key) end
-        end
-    ";
-
     // KEYS[1] entries by start time. ARGV: type, now, window, count, limit,
     // selling limit, 's' or 'b' (selling or not), unique part of the names.
     // Counts as many as there is room for. Returns that number and, when it is
     // less than asked, the milliseconds until there is room for one more.
-    private const string StartReadsScript = DropOtherTypes + @"
+    private const string StartReadsScript = PatientRedis.DropOtherTypes + @"
         local now, window, count = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
         redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
         local entries = redis.call('ZRANGE', KEYS[1], 0, -1, 'WITHSCORES')
@@ -71,13 +64,13 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     ";
 
     // KEYS[1] samples by time, KEYS[2] result. ARGV: types, now, lifetime.
-    private const string ReadTradeScript = DropOtherTypes + @"
+    private const string ReadTradeScript = PatientRedis.DropOtherTypes + @"
         redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[3]) - tonumber(ARGV[4]))
         return { redis.call('GET', KEYS[2]) or '', redis.call('ZCARD', KEYS[1]) }
     ";
 
     // KEYS[1] samples by time. ARGV: type, now, lifetime, count, unique part of the names.
-    private const string AddSamplesScript = DropOtherTypes + @"
+    private const string AddSamplesScript = PatientRedis.DropOtherTypes + @"
         redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[2]) - tonumber(ARGV[3]))
         for i = 1, tonumber(ARGV[4]) do
             redis.call('ZADD', KEYS[1], ARGV[2], ARGV[5] .. ':' .. i)
@@ -88,7 +81,7 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
 
     // KEYS[1] samples, KEYS[2] result. ARGV: types, the result, its lifetime.
     // A restriction found meanwhile is newer than the samples behind "clear".
-    private const string RememberResultScript = DropOtherTypes + @"
+    private const string RememberResultScript = PatientRedis.DropOtherTypes + @"
         redis.call('DEL', KEYS[1])
         if ARGV[3] == '" + Clear + @"' and redis.call('GET', KEYS[2]) == '" + Restricted + @"' then return 0 end
         redis.call('SET', KEYS[2], ARGV[3], 'PX', ARGV[4])
@@ -99,7 +92,7 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
     // lifetime, the read ('' when there was no list to keep).
     // Reads are applied to the listings in order but stored after that, so an
     // older one may come here last.
-    private const string StoreInventoryScript = DropOtherTypes + @"
+    private const string StoreInventoryScript = PatientRedis.DropOtherTypes + @"
         local stored = tonumber(redis.call('HGET', KEYS[1], 'at') or '') or 0
         if stored > tonumber(ARGV[2]) then return 0 end
         redis.call('HSET', KEYS[1], 'at', ARGV[2], 'read', ARGV[4])
@@ -228,22 +221,10 @@ public sealed class RedisMarketplaceReadMemory : IMarketplaceReadMemory
         RunAsync(RememberResultScript, [SamplesKey(buyerId), ResultKey(buyerId)],
             ["zset", "string", result, Milliseconds(lifetime)]);
 
-    private Task<RedisResult?> RunAsync(string script, RedisKey[] keys, RedisValue[] values) =>
-        TryAsync<RedisResult?>(async db => await db.ScriptEvaluateAsync(script, keys, values));
+    private PatientRedis Redis => new(_redis, Patience, _logger);
 
-    /// <summary>Runs a command; the default value when Redis is off, slow or refuses.</summary>
-    private async Task<T?> TryAsync<T>(Func<IDatabase, Task<T>> command)
-    {
-        // Without this check a command waits in the client's queue until it times out.
-        if (!_redis.IsConnected) return default;
-        try
-        {
-            return await command(_redis.GetDatabase()).WaitAsync(Patience);
-        }
-        catch (Exception ex) when (ex is RedisException or TimeoutException)
-        {
-            _logger.LogDebug("The marketplace's read memory did not answer ({Error}).", ex.GetType().Name);
-            return default;
-        }
-    }
+    private Task<RedisResult?> RunAsync(string script, RedisKey[] keys, RedisValue[] values) =>
+        Redis.RunAsync(script, keys, values);
+
+    private Task<T?> TryAsync<T>(Func<IDatabase, Task<T>> command) => Redis.TryAsync(command);
 }

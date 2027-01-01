@@ -14,6 +14,20 @@ namespace Skinora.Marketplace.Application.Listings;
 /// <inheritdoc cref="IMarketplaceTermsProvider"/>
 public sealed class MarketplaceTermsProvider : IMarketplaceTermsProvider
 {
+    private const string EthereumGraceKey = "marketplace.ethereum.payment_grace_minutes";
+    private const string TronGraceKey = "marketplace.tron.payment_grace_minutes";
+    private const string NewAccount = "_new_account";
+
+    /// <summary>In the order of <see cref="BuyerLimits"/>'s fields; each also exists for new accounts.</summary>
+    private static readonly string[] BuyerLimitKeys =
+    [
+        "marketplace.buyer_open_order_limit",
+        "marketplace.buyer_pending_per_seller_limit",
+        "marketplace.buyer_preapproval_close_limit",
+        "marketplace.buyer_unpaid_limit",
+        "marketplace.failed_buy_attempt_limit",
+    ];
+
     private static readonly string[] Keys =
     [
         MarketplaceSettings.EnabledKey,
@@ -33,6 +47,11 @@ public sealed class MarketplaceTermsProvider : IMarketplaceTermsProvider
         MarketplaceSettings.SteamPriceEnabledKey,
         FraudPreCheckService.DormantMinAgeDaysKey,
         FraudPreCheckService.DormantValueThresholdKey,
+        EthereumGraceKey,
+        TronGraceKey,
+        BuyerConditions.RefundCooldownKey,
+        .. BuyerLimitKeys,
+        .. BuyerLimitKeys.Select(key => key + NewAccount),
     ];
 
     private readonly AppDbContext _db;
@@ -104,8 +123,28 @@ public sealed class MarketplaceTermsProvider : IMarketplaceTermsProvider
             DeliveryTimeoutMinutes = MarketplaceSettings.ReadInt(stored, "marketplace.delivery_timeout_minutes"),
             ListingLifetimeDays = MarketplaceSettings.ReadInt(stored, "marketplace.listing_lifetime_days"),
             SettlementDays = settlement.SettlementDays,
+            BuyerLimits = ReadBuyerLimits(stored, string.Empty),
+            BuyerLimitsNewAccount = ReadBuyerLimits(stored, NewAccount),
+            RefundAddressCooldownHours = ReadRefundCooldown(stored),
+            PaymentGraceMinutes = new Dictionary<BlockchainNetwork, int>
+            {
+                [BlockchainNetwork.ETHEREUM] = MarketplaceSettings.ReadInt(stored, EthereumGraceKey),
+                [BlockchainNetwork.TRON] = MarketplaceSettings.ReadInt(stored, TronGraceKey),
+            },
         };
     }
+
+    private static BuyerLimits ReadBuyerLimits(IReadOnlyDictionary<string, string?> stored, string suffix)
+    {
+        var limits = BuyerLimitKeys.Select(key => MarketplaceSettings.ReadInt(stored, key + suffix)).ToArray();
+        return new BuyerLimits(limits[0], limits[1], limits[2], limits[3], limits[4]);
+    }
+
+    // As BuyerConditions reads it, which decides; this one only tells the buyer beforehand.
+    private static int? ReadRefundCooldown(IReadOnlyDictionary<string, string?> stored) =>
+        int.TryParse(
+            stored.GetValueOrDefault(BuyerConditions.RefundCooldownKey),
+            NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) && hours > 0 ? hours : null;
 
     // Read the way FraudPreCheckService does: an unusable value switches the rule off.
     private static int? ReadDormantAge(IReadOnlyDictionary<string, string?> stored) =>

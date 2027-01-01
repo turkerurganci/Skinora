@@ -1,6 +1,6 @@
 # Skinora — API Design
 
-**Versiyon: v4.64** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2026-12-31 — T191 kapanışı: §13.6 `hiddenReasons`, `canReopen`, `closeNote`; §13.9 U3'ün süresi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
+**Versiyon: v4.65** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T193: §13.7 MK5 ve MK19 kodda; tekrar gelen istek, hata kodları ve sıradaki teklif netleşti. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#07_api_designmd)
 
 ---
 
@@ -3344,7 +3344,7 @@ Traceability matrix oluşturulurken tespit edilen ve çözülen GAP'ler:
 
 ## 13. Pazar Yeri Uçları (hedef)
 
-> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; **AD53–AD59 kodda (T192)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
+> **Durum: hedef — kodda henüz yok** (2026-12-27); **MK1–MK4, §13.1'in sınır grupları ve nginx kuralı ile §13.2 kodda (T189)**; **MK6, MK7, MK8 ve MK12 kodda (T190)**; **MK9–MK11, MK13, MK14, MK17, MK18 ve U3'ün yeni alanı kodda (T191)**; **AD53–AD59 kodda (T192)**; **MK5 ve MK19 kodda (T193)**; MK1–MK4'ü sayfa çizilirken ön yüz sunucusu da ziyaretçinin IP'si ve ülkesiyle çağırır (T208, T209; 05 §12.12). Kurallar 02 §24, akışlar 03 §13, ekranlar 04 §7.8–§7.17 ve §8.13, tasarım 05 §12, tablolar 06 §9. Bu bölümdeki uçlar uygulanana kadar §1.1 ve §9 sayılarına **eklenmez**. Zarf, sayfalama, para biçimi ve durum kodları §2'deki gibidir. "(öneriyle kaydedildi — ⚠)" işaretli satırlar 02–04'te yazmayan teknik seçimlerdir.
 
 ### 13.1 Uç Listesi ve İstek Sınırları
 
@@ -3838,6 +3838,8 @@ Alıcının kendi takas bağlantısı ve iade adresi bu cevapta **yoktur**; ekra
 
 Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kaydedilir; Steam onayı ve bekleme süresi kuralları oradadır.
 
+**Kodda netleşenler (T193):** yalnız sipariş verilebilecek ağlar döner; ağın kendi servisi kapalıysa o ağ da listede yoktur. Siparişe ayrılmış ilan burada `LISTING_NOT_AVAILABLE` alır; `LISTING_TAKEN` yalnız MK19'dadır (öneriyle kaydedildi — ⚠). `blockers` satırı `{ "code", "details" }` biçimindedir; deneme engelinde `details.retryAfterSeconds` taşır. Steam'e hiç sorulmaz. `hasTradeUrl` yalnız **kaydın varlığıdır**: bağlantı artık geçersizse ya da başkasınınsa da `true` döner, bunu MK19 `BUYER_TRADE_URL_MISSING` ile söyler.
+
 #### MK19 — `POST /market/orders`
 
 ```json
@@ -3850,16 +3852,28 @@ Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kayd
 
 **Tekrar gelen istek:** aynı alıcı ve aynı `clientRequestId` için sipariş varsa yenisi açılmaz, **200** ile var olan döner; hiçbir denetim yeniden çalışmaz ve sayaç artmaz. Aynı kimlik farklı ilanla gelirse 409 `REQUEST_ID_REUSED`. İstemci cevabı alamazsa aynı isteği yineler; sipariş oluşmuşsa onu, oluşmamışsa yeni sonucu alır. **İlk istek hâlâ sürüyorsa** ikinci Steam okuması başlamaz: 409 `ORDER_REQUEST_IN_PROGRESS` + `details.retryAfterSeconds` (2) döner, istemci aynı isteği o süre sonra yineler.
 
+**Kodda netleşenler (T193; hepsi öneriyle kaydedildi — ⚠):**
+
+- Aynı kimlik farklı **ağ, fiyat ya da toplamla** gelirse de `REQUEST_ID_REUSED` döner: eski siparişi göstermek, alıcıya yeni koşulun kabul edildiğini düşündürürdü.
+- Pazar yeri kapalıyken (503) ve hesap askıdayken (403) tekrar gelen istek de bu cevabı alır; var olan sipariş dönmez.
+- İlan alıcının **kendi** bekleyen siparişine ayrılmışsa kod `LISTING_TAKEN` değil `ORDER_PENDING_WITH_SELLER`'dır.
+- Kayıtlı takas bağlantısı alıcınınki değilse ya da artık okunamıyorsa `BUYER_TRADE_URL_MISSING` döner; yenisi istenir.
+- Fiyat ağın alt tutarının altındaysa ya da ağın servisi kapalıysa `NETWORK_NOT_SELLABLE` döner. `NETWORK_MIN_AMOUNT_NOT_MET` yalnız alt tutar istek sürerken değişirse görülür.
+- Steam satıcının envanteri için "yok" (401) derse sipariş açılmaz, ama ilan kapanmaz (05 §12.9).
+- Günlük sınırlar (kapanan ya da ödenmeyen siparişler) yasak yazılmadan da satın almayı durdurur; `bannedUntil`, sayının sınırın altına ineceği andır.
+- Veritabanı kilitlenmesi ya da kilit bekleme süresi dolarsa `MARKET_BUSY` (5 saniye); deneme sayılmaz. Kayıt cevapsız kaldıysa sipariş oluşmuş olabilir, aynı kimlikle yinelenen istek onu bulur.
+- Gövdesi çözülemeyen istek (sayı olarak yazılmış tutar, GUID olmayan kimlik) öteki uçlardaki gibi çatının kendi 400'ünü alır; zarf taşımaz.
+
 **Hatalar — ilan ve toplam:**
 
 | Kod | HTTP | `details` |
 |---|---|---|
 | `ORDER_TOTAL_CHANGED` | 409 | `price`, `commissionRate`, `commissionAmount`, `networkFeeAmount`, `totalAmount` (yeni değerler). Sipariş oluşmaz |
 | `LISTING_TAKEN` | 409 | `nextOffer` |
-| `LISTING_NOT_AVAILABLE` | 409 | `nextOffer`. Satıcı tarafındaki bütün nedenler (süre, inceleme, yasak, yüksek hacim, adres bekleme süresi, gizli envanter, eşya gitmiş) bu tek kodu alır; neden alıcıya söylenmez |
+| `LISTING_NOT_AVAILABLE` | 409 | `nextOffer`. Satıcı tarafındaki bütün nedenler (süre, inceleme, yasak, yüksek hacim, adres bekleme süresi, gizli envanter, eşya gitmiş) bu tek kodu alır; neden alıcıya söylenmez. Adres bekleme süresi yalnız ilanın **satılabilir ağı kalmadıysa** bu kodu verir; bir ağ kaldıysa aşağıdaki `NETWORK_NOT_SELLABLE` döner |
 | `LISTING_NOT_FOUND` | 404 | — |
 | `OWN_LISTING` | 422 | — |
-| `NETWORK_NOT_SELLABLE` | 422 | `network`, `sellableNetworks` |
+| `NETWORK_NOT_SELLABLE` | 422 | `network`, `sellableNetworks`. İki ağlı ilanda istenen ağın ödeme adresi bekliyorsa da bu döner; `sellableNetworks` kalan ağdır, neden söylenmez |
 | `MARKETPLACE_CLOSED` | 503 | — |
 
 **Hatalar — alıcı:**
@@ -3876,7 +3890,7 @@ Takas bağlantısı ve iade adresi bu uçla değil, bugünkü U17 ve U4 ile kayd
 | `MARKET_BUSY` (alıcının takas denetimi tamamlanamadı) | 503 | `retryAfterSeconds`. Sipariş oluşmaz. Yer olan örnekler okunup saklandığı için sonraki deneme yalnız eksiği okur | Hayır |
 | `ORDER_REQUEST_IN_PROGRESS` | 409 | `retryAfterSeconds` | Hayır |
 
-**`nextOffer`:** `listingId`, `price`, `totalAmount`, `priceDifference`, `wear`, `seller` (`SellerSummary`) ya da `null`. MK21'de satıcı kaynaklı kapanışta, Steam cevap vermediğinde ve satıcının onaydan sonra, ödemeden önceki iptalinde de dolar. Aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez. Alıcı yasaklıysa ya da engel alıcıdansa dönmez.
+**`nextOffer`:** `listingId`, `price`, `totalAmount`, `priceDifference`, `wear`, `seller` (`SellerSummary`) ya da `null`. MK21'de satıcı kaynaklı kapanışta, Steam cevap vermediğinde ve satıcının onaydan sonra, ödemeden önceki iptalinde de dolar. Aynı ürünün satın alınabilir en ucuz teklifidir; alıcının kendi ilanı ve az önce kapanan ilan önerilmez. Alıcı yasaklıysa ya da engel alıcıdansa dönmez. MK5 ve MK19'da (T193; öneriyle kaydedildi — ⚠): MK5'in `blockers`'ında hesaba ait bir engel varsa da dönmez (açık sipariş sınırı, işaretli hesap, çok yeni Steam hesabı, süren deneme engeli; ikisi aynı listeye bakar); alıcının onay beklediği satıcının ilanı atlanır. `totalAmount`, istenen ağ o ilanda satılabiliyorsa o ağda, değilse en ucuz ağda hesaplanır.
 
 #### MK21 — `GET /market/orders/:orderId`
 

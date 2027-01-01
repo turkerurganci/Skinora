@@ -122,20 +122,6 @@ public abstract class SellerPanelTestBase : SellingTestBase
         await scope.ServiceProvider.GetRequiredService<MarketplaceListingLifetimeJob>().ExecuteAsync();
     }
 
-    /// <summary>One step of a listing in its own transaction, the way an order takes it.</summary>
-    protected async Task<bool> StepAsync(
-        ServiceProvider services, Func<ListingTransitions, Task<bool>> step, Guid? sellerId = null)
-    {
-        await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        await scope.ServiceProvider.GetRequiredService<Skinora.Marketplace.Application.Accounts.IMarketplaceAccounts>()
-            .LockAsync([sellerId ?? Seller.Id], default);
-        var done = await step(scope.ServiceProvider.GetRequiredService<ListingTransitions>());
-        if (done) await transaction.CommitAsync();
-        return done;
-    }
-
     // ---------------- rows ----------------
 
     protected Task<MarketplaceListing> OnSaleAsync(

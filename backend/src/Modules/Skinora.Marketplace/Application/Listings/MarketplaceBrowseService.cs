@@ -293,7 +293,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
     /// 05 §12.11: price, then the score as shown, sellers without one after them,
     /// then the older listing. The other orders fall back to it when equal.
     /// </summary>
-    private static IOrderedQueryable<ScoredOffer> Order(IQueryable<ScoredOffer> offers, OfferSort sort)
+    internal static IOrderedQueryable<ScoredOffer> Order(IQueryable<ScoredOffer> offers, OfferSort sort)
     {
         var ordered = sort switch
         {
@@ -377,7 +377,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
 
     // ---------------- shared ----------------
 
-    private sealed class ScoredOffer
+    internal sealed class ScoredOffer
     {
         public required PublishedListing Offer { get; init; }
 
@@ -385,7 +385,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
         public required decimal? ScoreTenths { get; init; }
     }
 
-    private sealed class OfferRow
+    internal sealed class OfferRow
     {
         public required Guid Id { get; init; }
         public required Guid SellerUserId { get; init; }
@@ -408,7 +408,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
     /// <see cref="ReputationScoreCalculator"/> as SQL, so the list can sort and
     /// filter by the score a buyer sees. A test holds the two together.
     /// </summary>
-    private static Expression<Func<PublishedListing, ScoredOffer>> Scored(MarketplaceTerms terms) => o => new ScoredOffer
+    internal static Expression<Func<PublishedListing, ScoredOffer>> Scored(MarketplaceTerms terms) => o => new ScoredOffer
     {
         Offer = o,
         ScoreTenths = o.Seller.CreatedAt <= terms.ScoredAccountsOpenedUntil
@@ -418,7 +418,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
                 : null,
     };
 
-    private static readonly Expression<Func<ScoredOffer, OfferRow>> ToRow = o => new OfferRow
+    internal static readonly Expression<Func<ScoredOffer, OfferRow>> ToRow = o => new OfferRow
     {
         Id = o.Offer.Listing.Id,
         SellerUserId = o.Offer.Listing.SellerId,
@@ -449,7 +449,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
         return rows.OrderBy(n => n.Network).ToLookup(n => n.ListingId, n => n.Network);
     }
 
-    private static SellerSummaryDto Summary(OfferRow o) => Summary(
+    internal static SellerSummaryDto Summary(OfferRow o) => Summary(
         o.SellerPublicId, o.SellerSteamName, o.ScoreTenths / 10m, o.CompletedSaleCount,
         o.ApprovalSampleCount, o.AverageApprovalSeconds, o.DeliverySampleCount, o.DeliveryRate);
 
@@ -464,7 +464,7 @@ public sealed class MarketplaceBrowseService : IMarketplaceBrowseService
             deliverySamples < MinSamples ? null : Normalized(deliveryRate));
     }
 
-    private static IReadOnlyList<MarketStickerDto> Stickers(string? json)
+    internal static IReadOnlyList<MarketStickerDto> Stickers(string? json)
     {
         if (string.IsNullOrEmpty(json))
             return [];

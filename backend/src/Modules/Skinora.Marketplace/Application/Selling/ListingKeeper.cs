@@ -62,7 +62,11 @@ public sealed class ListingKeeper : IListingKeeper
         _logger = logger;
     }
 
-    public async Task<SellingAnswer<ExtendedDto>> ExtendAsync(
+    public Task<SellingAnswer<ExtendedDto>> ExtendAsync(
+        Guid sellerId, ExtendRequest? request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => ExtendCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<ExtendedDto>> ExtendCoreAsync(
         Guid sellerId, ExtendRequest? request, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
@@ -73,10 +77,10 @@ public sealed class ListingKeeper : IListingKeeper
         switch (request)
         {
             case { All: true, ListingIds: null }:
-                ids = await _db.Set<MarketplaceListing>()
+                ids = await DeadlockRetry.RunAsync(ct => _db.Set<MarketplaceListing>()
                     .Where(l => l.SellerId == sellerId && l.Status != MarketplaceListingStatus.CLOSED
                         && !(l.Status == MarketplaceListingStatus.ACTIVE && l.ExpiresAt <= terms.Now))
-                    .OrderBy(l => l.Id).Select(l => l.Id).ToListAsync(cancellationToken);
+                    .OrderBy(l => l.Id).Select(l => l.Id).ToListAsync(ct), cancellationToken);
                 break;
             case { All: not true, ListingIds: { Count: > 0 and <= ListingPublisher.MaxItems } asked }:
                 ids = asked.Distinct().ToList();
@@ -128,7 +132,11 @@ public sealed class ListingKeeper : IListingKeeper
         return (new Part(extended, skipped), null);
     }
 
-    public async Task<SellingAnswer<RemovedListingDto>> RemoveAsync(
+    public Task<SellingAnswer<RemovedListingDto>> RemoveAsync(
+        Guid sellerId, Guid? listingId, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => RemoveCoreAsync(sellerId, listingId, cancellationToken));
+
+    private async Task<SellingAnswer<RemovedListingDto>> RemoveCoreAsync(
         Guid sellerId, Guid? listingId, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken, SellerDoor.WhileClosed);

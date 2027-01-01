@@ -51,7 +51,11 @@ public sealed class SellerAvailability : ISellerAvailability
         _clock = clock;
     }
 
-    public async Task<SellingAnswer<AvailabilityDto>> SetAsync(
+    public Task<SellingAnswer<AvailabilityDto>> SetAsync(
+        Guid sellerId, AvailabilityRequest? request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => SetCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<AvailabilityDto>> SetCoreAsync(
         Guid sellerId, AvailabilityRequest? request, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
@@ -73,7 +77,10 @@ public sealed class SellerAvailability : ISellerAvailability
         }, cancellationToken);
     }
 
-    public async Task<SellingAnswer<SellingReopenedDto>> ReopenAsync(Guid sellerId, CancellationToken cancellationToken)
+    public Task<SellingAnswer<SellingReopenedDto>> ReopenAsync(Guid sellerId, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => ReopenCoreAsync(sellerId, cancellationToken));
+
+    private async Task<SellingAnswer<SellingReopenedDto>> ReopenCoreAsync(Guid sellerId, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
         if (entry.Ended<SellingReopenedDto>() is { } ended) return ended;
@@ -88,7 +95,7 @@ public sealed class SellerAvailability : ISellerAvailability
             if (InventoryAnswers.Refusal<SellingReopenedDto>(read) is { } unread) return unread;
             readAt = read.Value.ReadAt;
             // Seconds may have passed.
-            terms = await _terms.GetAsync(cancellationToken);
+            terms = await DeadlockRetry.RunAsync(_terms.GetAsync, cancellationToken);
         }
 
         return await _lock.ChangeAsync<SellingReopenedDto>(sellerId, terms, SellerDoor.Selling, async (seller, token) =>

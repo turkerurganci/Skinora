@@ -3,9 +3,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using Skinora.Marketplace.Application.Accounts;
 using Skinora.Marketplace.Domain.Entities;
-using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Interfaces;
 using Skinora.Shared.Persistence;
@@ -142,52 +140,6 @@ public abstract class TwoChannelTestBase : IntegrationTestBase
         return await scope.ServiceProvider.GetRequiredService<IAccountLifecycleService>()
             .DeactivateAsync(userId, CancellationToken.None);
     }
-
-    /// <summary>
-    /// Stands in for "Buy" (T193): the lock and the checks of the 05 §12.5 table,
-    /// nothing else. T193 binds its real code to the race tests that call this and
-    /// removes it. Locks BOTH parties: the buyer's row is what makes the buyer's own
-    /// account closing wait.
-    /// </summary>
-    /// <param name="beforeWrite">Runs after the checks, with the lock held.</param>
-    /// <returns>The new order, or null when the listing could not be taken.</returns>
-    protected async Task<Guid?> BuyAsync(
-        ServiceProvider services, Guid listingId, Func<Task>? beforeWrite = null)
-    {
-        await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var accounts = scope.ServiceProvider.GetRequiredService<IMarketplaceAccounts>();
-
-        await accounts.EnsureAsync(Seller.Id, default);
-        await accounts.EnsureAsync(Buyer.Id, default);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await accounts.LockAsync([Buyer.Id, Seller.Id], default);
-        var listing = await db.Set<MarketplaceListing>().AsNoTracking().SingleAsync(l => l.Id == listingId);
-        var available = listing.Status == MarketplaceListingStatus.ACTIVE
-            && await IsLiveAsync(db, Seller.Id)
-            && await IsLiveAsync(db, Buyer.Id)
-            && !await HasOpenTransactionAsync(db, Seller.Id, listing.ItemAssetId);
-        if (beforeWrite is not null) await beforeWrite();
-        if (!available) return null;
-
-        var order = Order(listing);
-        db.Add(order);
-        await db.SaveChangesAsync();
-        await db.Set<MarketplaceListing>()
-            .Where(l => l.Id == listingId && l.Status == MarketplaceListingStatus.ACTIVE)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(l => l.Status, MarketplaceListingStatus.RESERVED)
-                .SetProperty(l => l.ActiveOrderId, order.Id));
-        await tx.CommitAsync();
-        return order.Id;
-    }
-
-    private static Task<bool> IsLiveAsync(AppDbContext db, Guid userId) =>
-        db.Set<User>().AnyAsync(u => u.Id == userId && !u.IsDeleted && !u.IsDeactivated);
-
-    private static Task<bool> HasOpenTransactionAsync(AppDbContext db, Guid sellerId, string asset) =>
-        db.Set<Transaction>().AnyAsync(t => t.SellerId == sellerId && t.ItemAssetId == asset
-            && !TransactionStatusSets.Terminal.Contains(t.Status));
 
     /// <summary>
     /// Gives <paramref name="other"/> the time to finish. When the lock works it

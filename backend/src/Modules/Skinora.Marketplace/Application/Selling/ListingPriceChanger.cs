@@ -68,7 +68,11 @@ public sealed class ListingPriceChanger : IListingPriceChanger
         PERCENT,
     }
 
-    public async Task<SellingAnswer<ChangePricesDto>> ChangeAsync(
+    public Task<SellingAnswer<ChangePricesDto>> ChangeAsync(
+        Guid sellerId, ChangePricesRequest? request, CancellationToken cancellationToken) =>
+        SellerEntry.OrBusyAsync(() => ChangeCoreAsync(sellerId, request, cancellationToken));
+
+    private async Task<SellingAnswer<ChangePricesDto>> ChangeCoreAsync(
         Guid sellerId, ChangePricesRequest? request, CancellationToken cancellationToken)
     {
         var entry = await _entry.EnterAsync(sellerId, cancellationToken);
@@ -77,33 +81,40 @@ public sealed class ListingPriceChanger : IListingPriceChanger
         if (!TryRead(request, out var asked))
             return SellingAnswer<ChangePricesDto>.Refused(TransactionErrorCodes.ValidationError);
 
-        var rows = new ChangedPriceDto?[asked.Items.Count];
         if (asked.IsPreview)
-        {
-            var ids = asked.Items.Select(i => i.ListingId).ToList();
-            var own = await ReadListings(sellerId, ids).ToDictionaryAsync(l => l.Id, cancellationToken);
-            var products = await ReadProductsAsync(own.Values.Select(l => l.ProductId), cancellationToken);
-            var cheapest = asked.Mode == Mode.MATCH_CHEAPEST
-                ? await _publication.CheapestByOthersAsync(terms, sellerId, products.Keys, cancellationToken)
-                : [];
-            for (var i = 0; i < rows.Length; i++)
-            {
-                var item = asked.Items[i];
-                var listing = own.GetValueOrDefault(item.ListingId);
-                rows[i] = (await ConsiderAsync(
-                    asked, item, seller, listing, listing is null ? null : products[listing.ProductId],
-                    listing is not null && cheapest.TryGetValue(listing.ProductId, out var price) ? price : null,
-                    terms, terms.Now, cancellationToken)).Row;
-            }
-            return SellingAnswer<ChangePricesDto>.Of(new ChangePricesDto(rows!));
-        }
+            return await DeadlockRetry.RunAsync(ct => PreviewAsync(seller, asked, terms, ct), cancellationToken);
 
+        var rows = new ChangedPriceDto?[asked.Items.Count];
         var stop = await SellerRowWriter.WriteAsync(
             rows, (i, ct) => WriteAsync(sellerId, asked, asked.Items[i], terms, ct),
             (i, code) => Unchanged(asked.Items[i].ListingId, null, null, code),
             row => row.Outcome != "UNCHANGED",
             _logger, sellerId, cancellationToken);
         return stop?.To<ChangePricesDto>() ?? SellingAnswer<ChangePricesDto>.Of(new ChangePricesDto(rows!));
+    }
+
+    /// <summary>What would become of the listings. Only reads.</summary>
+    private async Task<SellingAnswer<ChangePricesDto>> PreviewAsync(
+        SellerState seller, Asked asked, MarketplaceTerms terms, CancellationToken cancellationToken)
+    {
+        var sellerId = seller.User.Id;
+        var rows = new ChangedPriceDto[asked.Items.Count];
+        var ids = asked.Items.Select(i => i.ListingId).ToList();
+        var own = await ReadListings(sellerId, ids).ToDictionaryAsync(l => l.Id, cancellationToken);
+        var products = await ReadProductsAsync(own.Values.Select(l => l.ProductId), cancellationToken);
+        var cheapest = asked.Mode == Mode.MATCH_CHEAPEST
+            ? await _publication.CheapestByOthersAsync(terms, sellerId, products.Keys, cancellationToken)
+            : [];
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var item = asked.Items[i];
+            var listing = own.GetValueOrDefault(item.ListingId);
+            rows[i] = (await ConsiderAsync(
+                asked, item, seller, listing, listing is null ? null : products[listing.ProductId],
+                listing is not null && cheapest.TryGetValue(listing.ProductId, out var price) ? price : null,
+                terms, terms.Now, cancellationToken)).Row;
+        }
+        return SellingAnswer<ChangePricesDto>.Of(new ChangePricesDto(rows));
     }
 
     // ---------------- the request ----------------

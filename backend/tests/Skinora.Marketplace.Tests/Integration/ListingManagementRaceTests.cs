@@ -9,8 +9,7 @@ namespace Skinora.Marketplace.Tests.Integration;
 
 /// <summary>
 /// T191 (9, O2) — two changes of one listing at the same moment, forced and over a real
-/// SQL Server. "Buy" is <c>ListingTransitions.ReserveAsync</c> under the account lock, which
-/// is what T193 will call.
+/// SQL Server. Against "Buy": <see cref="PurchaseRaceTests"/>.
 /// </summary>
 public class ListingManagementRaceTests : SellerPanelTestBase
 {
@@ -20,51 +19,6 @@ public class ListingManagementRaceTests : SellerPanelTestBase
     /// </summary>
     private ServiceProvider Against(string text, Func<Task> rival) =>
         Panel(null, new BeforeSql(text, () => GiveWayToAsync(rival()), times: 1));
-
-    private Task<bool> BuyListingAsync(ServiceProvider services, Guid listingId, decimal priceSeen) => Task.Run(() =>
-        StepAsync(services, l => l.ReserveAsync(listingId, Guid.NewGuid(), priceSeen, Now, default)));
-
-    /// <summary>
-    /// ⚠ PARA, criterion 9 — the buyer pays the price he saw or nothing: whoever is first,
-    /// the other one is refused.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_Price_Change_And_A_Purchase_Never_Both_Succeed(bool buyerFirst)
-    {
-        var listing = await OnSaleAsync();
-        await using var plain = Panel();
-        Task<bool>? buying = null;
-        // The buyer comes before the seller has the lock, or while the seller is writing.
-        await using var services = Against(
-            buyerFirst ? "SET [m].[LockedAt]" : "[Price] =", () => buying = BuyListingAsync(plain, listing.Id, 50m));
-
-        var row = await SetPriceAsync(services, listing.Id, "60.00");
-
-        Assert.Equal(buyerFirst, await buying!);
-        Assert.Equal(buyerFirst ? ("UNCHANGED", "HAS_ORDER") : ("CHANGED", null), (row.Outcome, row.Reason));
-        var after = await ReadListingAsync(listing.Id);
-        Assert.Equal(
-            buyerFirst ? (MarketplaceListingStatus.RESERVED, 50m) : (MarketplaceListingStatus.ACTIVE, 60m),
-            (after.Status, after.Price));
-    }
-
-    [Fact]
-    public async Task Many_Price_Changes_And_Purchases_Leave_One_Winner()
-    {
-        await using var services = Panel();
-        for (var round = 0; round < 8; round++)
-        {
-            var listing = await OnSaleAsync($"{300 + round}");
-            var change = SetPriceAsync(services, listing.Id, "60.00");
-            var buy = BuyListingAsync(services, listing.Id, 50m);
-            await Task.WhenAll(change, buy);
-
-            Assert.NotEqual((await change).Outcome == "CHANGED", await buy);
-            Assert.Equal(await buy ? 50m : 60m, (await ReadListingAsync(listing.Id)).Price);
-        }
-    }
 
     /// <summary>Two windows of one seller: the second one was looking at a price that is gone.</summary>
     [Fact]
