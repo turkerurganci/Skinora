@@ -33,6 +33,18 @@ function ruleBlock(uid: string): string {
   return text.slice(start, next < 0 ? undefined : next);
 }
 
+/**
+ * T229 — a TRON money rule counts "no such series" as healthy only when this
+ * process is three minutes old. With the name wrong none of them would ever clear.
+ */
+it('the process start the money rules read is one of the sidecar’s default metrics', () => {
+  const started = 'skinora_blockchain_process_start_time_seconds';
+  expect(ruleBlock('tron-api-errors-high')).toContain(
+    `time() - ${started}{job="skinora-blockchain-sidecar"} > 180`,
+  );
+  expect(client.register.getSingleMetric(started)).toBeDefined();
+});
+
 describe('tron-quota-projection — wired to the series the sidecar exports', () => {
   const block = ruleBlock('tron-quota-projection');
   const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';

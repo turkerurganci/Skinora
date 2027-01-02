@@ -201,7 +201,10 @@ public sealed class JobChainAlarmTests : IDisposable
     {
         var name = $"closed-{Guid.NewGuid():N}";
         var keeper = NewKeeper();
-        new RecurringJobManager(_storage).AddOrUpdate(name, () => Console.WriteLine(), "0 3 * * *");
+        // Its turn is half a day away whenever the test runs: with a fixed hour a run just
+        // before it met a late turn as well.
+        var turn = _clock.GetUtcNow().AddHours(12);
+        new RecurringJobManager(_storage).AddOrUpdate(name, () => Console.WriteLine(), $"{turn.Minute} {turn.Hour} * * *");
         _clock.Advance(TimeSpan.FromMinutes(1));
         await keeper.RunOnceAsync(default);
         Assert.False(ClosedAlarm(name));

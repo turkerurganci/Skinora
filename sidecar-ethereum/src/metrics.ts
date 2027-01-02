@@ -155,9 +155,9 @@ export interface TransferWaitSource {
   unminedSeconds: () => number;
   gasWaitSeconds: () => number;
   nonceConflicts: () => number;
-  /** Accounts whose chain nonce is ahead of the journal — signing stopped for them. Null until one was checked. */
+  /** Accounts whose chain nonce is ahead of the journal — signing stopped for them. Null while not known. */
   journalBehindChain: () => number | null;
-  /** Accounts whose configured acknowledgement is above the chain nonce — ignored. Null until one was checked. */
+  /** Accounts whose configured acknowledgement is above the chain nonce — ignored. Null while not known. */
   journalAckAheadOfChain: () => number | null;
 }
 type TransferHolder = { [TRANSFER_SOURCE]?: TransferWaitSource };
@@ -216,7 +216,8 @@ export const nonceConflicts = getOrCreateGauge({
  * (pending included) ahead of what the journal knows — the service signs
  * nothing new for them (08 §3.7.6 "Günlük zincirin gerisinde", T152
  * düzeltme turu 2). Alert `ethereum-journal-behind-chain`. T229 — the list is
- * kept in memory only: no series until the first check after a start.
+ * kept in memory only: no "none" until it is complete after a start
+ * (TransferService.journalAlarmCount).
  */
 export const journalBehindChain = getOrCreateGauge({
   name: 'skinora_ethereum_journal_behind_chain',

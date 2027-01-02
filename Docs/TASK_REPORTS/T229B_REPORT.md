@@ -1,6 +1,6 @@
 # T229B — Yalancı alarmlar (⚠ PARA görünürlüğü)
 
-**Faz:** F9 (P2P kolu) · **Durum:** doğrulama tur 1 ✗ FAIL (bulgu 1, S1); düzeltmeler bitti, yeniden doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T229-alarm-yalanci` · **Taban:** `feature/p2p-canli` (`ab2a9c8c`, T226 birleşti) · **Backlog:** `GrafanaSqliteLockFalseMoneyAlert`, `StackStartReconciliationBeforePaymentServices`
+**Faz:** F9 (P2P kolu) · **Durum:** doğrulama tur 1 ✗ FAIL (bulgu 1, S1), tur 2 ✗ FAIL (bulgu 1–3, S2); düzeltmeler bitti, yeniden doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T229-alarm-yalanci` · **Taban:** `feature/p2p-canli` (`ab2a9c8c`, T226 birleşti) · **Backlog:** `GrafanaSqliteLockFalseMoneyAlert`, `StackStartReconciliationBeforePaymentServices`
 
 T229'un öteki maddeleri ayrı daldadır (#483). Bu iş T229'un kalan iki maddesi, bir belge maddesi ve T226 doğrulamasının üç notudur.
 
@@ -67,7 +67,7 @@ Değişen eski testler: kural metnini birebir bekleyen beş test dosyası yeni m
 ## Bilinen sınırlar
 
 - Eşiği ilk kez aşıp bekleme süresini doldururken verisi kesilen kural, süre dolunca çalabilir. Doğrulama tur 1'de ölçüldü: `outbound-dispatch-paused` (bekleme 30 dk) veri yokken 01:35:40'ta çaldı. Son gerçek okuma eşiğin üstündeydi; davranış kalır.
-- Servis okunuyor ama bir seriyi hiç yayımlamıyorsa kural bunu "sorun yok" sayar (yedek değeri olmayan sekiz kural hariç: onlar son durumunda kalır).
+- Servis okunuyor ama bir seriyi hiç yayımlamıyorsa kural bunu "sorun yok" sayar (yedek değeri olmayan dokuz kural hariç: onlar son durumunda kalır).
 - Bekleyen tur kapanışta kesilirse Hangfire işi yeniden başlatır; tur baştan koşar.
 - Mutabakat turu sürerken vakti gelen günlük tur atlanır; koşan tur onun yerine geçer.
 - Ayar ekranında yalnız aynı anda kaydetme yakalanır. Yönetici sayfayı açtıktan sonra değişen değerin üstüne yazmak bugünkü gibi mümkündür.
@@ -140,9 +140,129 @@ Değişen eski testler: `MoneyRule_DoesNotReadAMissingServiceAsHealthy` yerine d
 
 ### Kalan sınırlar
 
+Son hâli "Tur 2 düzeltmeleri"ndedir.
+
 - 3. biçimdeki üç kural son cevabı en çok bir gün tutar; daha uzun kesintide "ÇÖZÜLDÜ" gidebilir.
 - Servis yeniden başladıktan sonra ilk denetlenen Ethereum hesabı sağlamsa `ethereum-journal-behind-chain`, sorunlu hesap yeniden denetlenene kadar kısa süre kapanabilir (koddan okundu, ölçülmedi).
 - Mutabakat takvimi sıklaştırılırsa `reconciliation-overdue` ilk tura kadar çalabilir.
+
+## Tur 2 düzeltmeleri (2027-01-02)
+
+### Ölçüm (asıl iş)
+
+48 para kuralı, kural dosyasının kendisiyle, tek tek ölçüldü. Seriler gerçek Prometheus 2.53.3'e yazıldı, sorgular ona soruldu, cevaplar Grafana 11.3'ün durum kurallarıyla dakika dakika yürütüldü. Aynı veriyle üç dosya karşılaştırıldı: taban, tur 1, bu tur.
+
+- **On olay:** servis 4 dakika / 20 dakika / 2 saat okunamaz; iki kesinti arka arkaya; Prometheus 10 dakika kapalı; servis yeniden başlar (45 sn kapalı, hiç kazıma kaçırmadan, 20 dakika kapalı kalıp); Prometheus kapalıyken servis yeniden başlar; yeniden başlamadan üç saat sonra kesinti.
+- **Her olayda:** sorun sürüyor, hiç sorun yok, sorun olayın içinde başlıyor, olaydan sonra başlıyor, 9 saat önce bitmiş.
+
+| Kural × olay | Taban | Tur 1 | Şimdi |
+|---|---|---|---|
+| Açık alarm düzelmeden kapandı | 259 | 23 | 7 |
+| Sorun yokken alarm çaldı | 7 | 5 | 0 |
+| Gerçek sorunda hiç çalmadı | 5 | 2 | 2 |
+| Tabandan kötü (sustu, geç çaldı, yeni yanlış kapanma ya da yalancı alarm) | — | var | **0** |
+
+Gerçek sorunun duyulma süresi hiçbir kuralda tabandan uzun değildir. `blockchain-sidecar-down` sayılara girmedi: kesintinin kendisini ölçer, tabanla aynı davranır.
+
+**Kural kural** (on olaydan kaçında; taban → tur 1 → şimdi):
+
+| Para kuralları | Yanlış kapandı | Hiç çalmadı | Yalancı alarm |
+|---|---|---|---|
+| `outbound-awaiting-approval`, `outbound-destination-sanctioned`, `ethereum-nonce-conflict`, `tron-api-errors-high`, `tron-quota-projection`, `ethereum-quota-rejections`, `ethereum-transfer-wait` | 7 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `hot-wallet-threshold-breached`, `hot-wallet-monitor-stale`, `reconciliation-mismatch`, `reconciliation-network-failed`, `ethereum-monitor-scan-failing`, `ethereum-webhook-signature-refused`, `tron-quota-rejections`, `ethereum-rpc-latency-high`, `restart-recovery-pending` | 5 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `outbound-transfer-stuck`, `outbound-transfer-backlog`, `deposit-refund-daily-limit-held`, `job-chain-stopped`, `job-scheduler-stalled`, `recurring-job-closed` | 6 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-transfer-status-unverified`, `ethereum-gas-estimate-abnormal`, `tron-deposit-refund-limit-refused`, `ethereum-deposit-refund-limit-refused`, `gas-fee-fallback-charged` | 1 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `tron-energy-delegation-stranded` | 0 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `tron-solid-block-stalled` | 8 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-finalized-stalled` | 8 → 0 → 0 | 3 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-quota-projection` | 7 → 0 → 0 | 0 → 0 → 0 | 7 → 0 → 0 |
+| `ethereum-reconciliation-stale` | 9 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `reconciliation-overdue` (tabanda yok) | – → 0 → 0 | – → 0 → 0 | – → 0 → 0 |
+| `reconciliation-run-too-long` (**bulgu 1**) | 9 → 0 → 0 | 0 → 0 → 0, ama tur 1'de yeniden başlamadan sonra beş saat geç | 0 → 0 → 0 |
+| `blockchain-service-degraded` (**bulgu 2**) | 8 → 3 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-rpc-provider-failing` (**bulgu 3**) | 5 → 0 → 0 | 0 → 0 → 0 | 0 → 5 → 0 |
+| `ethereum-wallet-eth-low` (**bulgu 4**) | 9 → 4 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-journal-behind-chain`, `ethereum-journal-ack-ahead-of-chain` (**bulgu 4**) | 8 → 3 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-usdt-status`, `outbound-dispatch-paused`, `outbox-not-draining` (**ölçümde bulundu**) | 8 → 1 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| `admin-money-alarm-raised` | 9 → 3 → **3** | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-monitor-refused-events` | 8 → 3 → **3** | 0 → 0 → 0 | 0 → 0 → 0 |
+| `tron-incoming-transfer-held` | 4 → 1 → **1** | 0 → 0 → 0 | 0 → 0 → 0 |
+| `ethereum-deposit-balance-mismatch`, `ethereum-deposit-native-eth` | 0 → 0 → 0 | 1 → 1 → **1** | 0 → 0 → 0 |
+
+**Kalanlar, hepsi tabanda da var:**
+- `admin-money-alarm-raised` ve `ethereum-monitor-refused-events` servisin yeniden başlamasıyla sıfırlanır (runbook §P.4).
+- `tron-incoming-transfer-held` ile iki depozit sayacı: tek olay, yeni süreç ilk kez kazınmadan önceki saniyelerde olmuşsa Prometheus artışı göremez.
+
+**Ölçümde yeni bulunan:** servis hiç kazıma kaçırmadan yeniden başlayınca "3 dakika kesintisiz okundu" şartı tutuyor, yeni sürecin henüz yayımlamadığı seri hemen "sorun yok" sayılıyordu. Üç kural daha yanlış kapanıyordu. Okunabilirlik şartına sürecin 3 dakikadan yaşlı olması eklendi (39 kural).
+
+### Gerçek Grafana 11.3.0 (74 dakika)
+
+Tur 1'in kuralları ile yenileri aynı Grafana'da, aynı olaylarla; mesajlar yerel webhook'a. Eski kurallara eski servis davranışı verildi. Dakikalar denemenin başından.
+
+| Olay | Tur 1 kuralları | Yeni kurallar |
+|---|---|---|
+| TRON servisi bozuk, backend dört kez yeniden başladı (14, 23, 32, 41) | 25,4'te yanlış "çözüldü", 27,4'te yeniden çaldı | Açık kaldı |
+| Yeniden başlayan backend'in ilk mutabakat turu takıldı (14'ten sonra) | 74. dakikaya kadar hiç çalmadı | 21,1'de çaldı, sonraki yeniden başlamalarda açık kaldı |
+| Yedek sağlayıcının eski sorunu bitti (26'da iki takımda da kapandı), servis 36–52 okunamadı | 47,4'te yalancı alarm, 62,4'te kapandı | Çalmadı |
+| Ethereum servisi 56'da yeniden başladı, sıcak cüzdan okundu, yakıt cüzdanı okunamadı | Yakıt alarmı 60,4'te yanlış "çözüldü" | Açık kaldı |
+| Aynı açılışta durmuş hesap 3 dakika sonra denetlendi | Günlük alarmı 60,1'de yanlış "çözüldü", 60,8'de yeniden çaldı | Açık kaldı |
+| Servis 16 dakika okunamadı | "İzleme Verisi Gelmiyor" 46,4 | 45,6 |
+
+### Bulgu 1 — yeniden başlamadan sonra takılan ilk tur
+
+- **Yapılan:** `reconciliation-run-too-long` ifadesine süren turu tek başına okuyan parça eklendi (`or (süren tur > 3600)`). Sınırın altında değer vermez, yani açık alarmı da kapatmaz.
+- **Aynı sınıf:** açılışta "bilinmiyor" sayılan göstergelerin hepsini okuyan kurallar tarandı: mutabakat süresi, gönderim duraklatma, iki ağın kesin blok yaşı, iki günlük ölçüsü, son Ethereum mutabakatı, iş zincirinin son koşusu, zamanlayıcı, en eski olay. İki seriyi birbiriyle karşılaştıran yalnız bu kuraldı; ötekiler ölçümde de susmadı.
+- **Test:** `A_First_Round_After_A_Restart_That_Hangs_Fires_After_One_Hour` (süre serisi hiç yok). Parça silinince `The_Rule_Reads_Both_Published_Gauges` kırmızı.
+
+### Bulgu 2 — yeniden başlayınca kapanan ağ alarmı
+
+- **Yapılan:** `skinora_backend_blockchain_service_degraded` ilk başarılı yoklamaya ya da eşik sayıda başarısız yoklamaya kadar yayımlanmaz. Yeni `skinora_backend_blockchain_service_probed{network}` yoklanan ağları listeler. Kural ağın son bilinen durumunu, yalnız listelenen ağlar için okur; yedek 0 yoktur.
+- **Değişmeyen:** süre dondurma ve ağın yeni işleme kapanması aynı durumdan okunur, o koda dokunulmadı. Ağ panosu son değeri gösterir, `monitoring-data-missing` son bir günü okur; ikisi de etkilenmez. Hiç kurulmamış ağın serisi yoktur.
+- **Test:** `BlockchainServiceDegraded_SaysNothing_UntilTheProbeKnows`. Kırmızı görülen: eşikten önce 0 yayımlama, listeyi yayımlamama, kuralda yedek 0, kuralda listesiz okuma.
+
+### Bulgu 3 — eski değer yeni alarm başlatıyordu
+
+- **Kök neden:** istek gitmeyen sağlayıcının oranı 0/0'dır, yani değer yoktur. "Son cevap" bu yüzden günün başındaki kötü orandı.
+- **Yapılan (aynı biçimdeki üç kural):** son bir günde görülmüş ama şu an değeri olmayan örnek, servis okunurken 0 sayılır. Bekleme süresi olan iki kuralda ancak o süre boyunca kesintisiz kötü kalmış değer taşınır. 20 dakikalık ve 2 saatlik kesintide açık alarm açık kalır.
+- **Kırmızı görülen:** üç kuralda 0 terimini silmek, iki kuralda tutma süresini 1 dakikaya indirmek.
+- **Bedel:** sağlayıcı kuralının sorgusu pahalılaştı. 26 saatlik veri ve 100 seriyle, yüklü makinede ölçülen işlemci süresi: taban 0,02 sn, tur 1 0,6 sn, şimdi 1,6 sn (cevap 2–4 sn; sınır 30 sn). Öteki ikisi 0,15 sn'nin altında.
+
+### Bulgu 4 — bir hesap ötekinin alarmını kapatıyordu
+
+- **`ethereum-wallet-eth-low`:** okunamayan cüzdanın son bakiyesi (en çok bir gün) geçerli kalır.
+- **İki günlük alarmı:** boş liste ilk denetimden 10 dakika sonra "sorun yok" sayılır (`journalAlarmCount`). Bekleyen gönderimi olan hesap dakikada bir denetlendiği için liste o sürede dolar. Listeye giren hesap hemen sayılır. Öneri "bütün hesaplar denetlenmeden yayımlanmasın" idi; uygulanmadı, çünkü gönderimi olmayan hesap hiç denetlenmez ve alarm süresiz açık kalırdı.
+- **Kırmızı görülen:** kuralda son bakiyeyi silmek; serviste ilk denetimde 0, hiç denetim yokken 0, beklemeyi her denetimde baştan başlatmak, listedeki hesabı da bekletmek.
+
+### Bulgu 5 — açılışta geciken mutabakat alarmı
+
+`reconciliation-overdue` 15 dakika bekler; 03:00'ü kapalı geçiren backend kaçan turu bu sürede koşar. Takvim sıklaştırılınca ilk tura kadar çalabilmesi sınır olarak kaldı (§J.2, §P.4). Kırmızı görülen: beklemeyi 0'a çevirmek.
+
+### Bulgu 6 — test boşlukları
+
+- **Günlük ölçülerinin bağlantısı:** `index.ts`'ten `wiring.ts`'e taşındı; `index.ts` test edilemiyordu. Kırmızı görülen: beklemesiz okuma, iki listenin yerini değiştirme.
+- **Takvim aralığının yayımlanması:** `The_Registrar_Publishes_The_Gap_Of_The_Schedule_It_Registers`, açılışta ve takvim değişince. Yayım satırı silinince kırmızı.
+- **Saate bağlı test:** neden doğrulandı. İşin sırası, testin başından en çok 1 dakika sonraya konunca aynı test kırmızı oldu; yani 02:59'da başlayan koşu düşerdi. İşin sırası artık hep yarım gün sonradır.
+- **Bekçi kilidi (kod yok):** kilit aynı eksik tur için iki geçiş arasında (10 sn) el değiştirirse uyarı bir saate kadar gecikebilir.
+
+### Bulgu 7 — belgeler
+
+Runbook §J.2 (`ethereum-finalized-stalled`, günlük alarmları, iki mutabakat alarmı), §P.4 (yeniden başlatma ve sınır listesi), 05 §9.3 ve §3.3, `rules.yml`'in başındaki dört biçim son davranışa çevrildi.
+
+### Koşular
+
+Bütün birim testleri 3.771/3.771 (CI süzgeci), Ethereum servisi 1.210/1.210, TRON servisi 1.003/1.003, betik testleri 161/161. `dotnet format`, lint, biçim ve tip denetimi temiz. Gerçek SQL Server'da üç sınıf 110/110: ağ sağlığı yoklaması, donmuş süreler, iş zincirleri. Öteki entegrasyon testleri CI'da. Bu turda 22 bozma denendi, 22'si kırmızı.
+
+Eşik, etiket ve başlık değişmedi. Bekleme süresi yalnız `reconciliation-overdue`'da değişti (0 → 15 dk).
+
+### Ölçülmeyenler ve sınırlar
+
+- 48 kurallık ölçümde servislerin ne yayımladığı koddan okunup modellendi; gerçek servisler yeniden başlatılmadı.
+- Gerçek Grafana'da yalnız bulgu 1–4'ün kuralları denendi; ötekiler ve 2 saatlik kesinti hesapla ölçüldü.
+- Gerçek Grafana'da takılan turun başlangıcı 55 dakika geriye yazıldı, bir saat beklenmedi.
+- 15 dakikalık bekleme gerçek bir açılış turuyla denenmedi; yavaş bir servis yüzünden tur daha uzun sürerse alarm yine çalabilir.
+- Sorgu maliyeti üretilmiş seriyle ölçüldü; deneme yayınında ölçülmedi.
+- Yeniden başlamadan sonra sorunlu Ethereum hesabı 10 dakika içinde hiç denetlenmezse günlük alarmı, denetlenene kadar kapanabilir.
+- Eşiği yeni aşmış, bekleme süresi dolmadan verisi kesilen kural süre dolunca çalabilir (tur 1'de kabul edilen sınır).
 
 ## Notlar
 

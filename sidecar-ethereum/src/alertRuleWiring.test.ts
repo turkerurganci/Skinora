@@ -334,7 +334,11 @@ describe('T153 — ethereum-wallet-eth-low reads the series the service exports'
     const balance = (await walletEthBalance.get()).name;
     const floor = (await walletEthFloor.get()).name;
     // T229 — the floor is published at start, the balance once it is read: none yet is not "enough".
-    expect(block).toContain(`expr: (min by (wallet) (${balance}) / min by (wallet) (${floor}))\n`);
+    // Tur 2 bulgu 4 — the wallet read first does not resolve the other one's alarm: the last
+    // balance known before the start holds, for the wallets the service lists (the floor).
+    expect(block).toContain(
+      `expr: (min by (wallet) (last_over_time(${balance}[1d])) / min by (wallet) (${floor}))\n`,
+    );
     expect(block).toMatch(/type: lt\s+params: \[1\]/);
     expect(block).toMatch(/severity: warning/);
   });

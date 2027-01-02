@@ -183,7 +183,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-02 (**T229 — yalancı alarmlar (⚠ PARA), v3.103:** §9.3 "İzleme verisi gelmiyorsa": veri gelmeyen servisin para kuralı son durumunda kalır, açık alarm "çözüldü" olmaz; yeni `monitoring-data-missing`. Doğrulama tur 1: kesintide küçülen pencereli değer ve Prometheus dönünce tek örnek de "düzeldi" sayılmaz; yeniden başlayan servis bilmediği değeri yayımlamaz; yeni `reconciliation-overdue`. §3.3: açılıştaki mutabakat turu henüz açılmamış servisi en çok 10 dakika bekler, aynı anda tek tur koşar. §4.4: telafi saati okuduktan sonra aşamaya giren işleme kesinti eklenmez.)
+2027-01-02 (**T229 — yalancı alarmlar (⚠ PARA), v3.103:** §9.3 "İzleme verisi gelmiyorsa": veri gelmeyen servisin para kuralı son durumunda kalır, açık alarm "çözüldü" olmaz; yeni `monitoring-data-missing`. Doğrulama tur 1: kesintide küçülen pencereli değer ve Prometheus dönünce tek örnek de "düzeldi" sayılmaz; yeniden başlayan servis bilmediği değeri yayımlamaz; yeni `reconciliation-overdue`. Doğrulama tur 2: §9.3 "okunabiliyor" şartına sürecin yaşı eklendi, taşınan son cevap yeni alarm başlatmaz, ağın sağlık durumu yeniden başlatmada bilinmiyor sayılır; §3.3 geciken mutabakat alarmı 15 dakika bekler. §3.3: açılıştaki mutabakat turu henüz açılmamış servisi en çok 10 dakika bekler, aynı anda tek tur koşar. §4.4: telafi saati okuduktan sonra aşamaya giren işleme kesinti eklenmez.)
 
 2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.102:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi; okunamayan satıcı uyarısı eklendi.)
 
@@ -684,7 +684,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2027-01-02 (**T229 (⚠ PARA):** §P.4 `monitoring-data-missing` alarmında yapılacaklar; §J.1 ve §J.2 veri yokken kuralın durumu ve açılışta mutabakatın beklemesi; §R.3 bekçinin kendi kilidi. Doğrulama tur 1: §J.2 ve §P.4 `reconciliation-overdue`; §P.4 açık alarmın kapanma gecikmesi, sınırlar, Ethereum servisinin "… Çalışmıyor" kuralı olmadığı; §R.3 mutabakatın kilidi ve seyreltilen bekçi uyarısı.)
+2027-01-02 (**T229 (⚠ PARA):** §P.4 `monitoring-data-missing` alarmında yapılacaklar; §J.1 ve §J.2 veri yokken kuralın durumu ve açılışta mutabakatın beklemesi; §R.3 bekçinin kendi kilidi. Doğrulama tur 1: §J.2 ve §P.4 `reconciliation-overdue`; §P.4 açık alarmın kapanma gecikmesi, sınırlar, Ethereum servisinin "… Çalışmıyor" kuralı olmadığı; §R.3 mutabakatın kilidi ve seyreltilen bekçi uyarısı. Doğrulama tur 2: §P.4 yeniden başlatmada alarmlar ve sınır listesi; §J.2 `ethereum-finalized-stalled`, günlük alarmları, `reconciliation-run-too-long`, `reconciliation-overdue`.)
 
 2027-01-01 (**T228 (⚠ PARA):** §P.4 alarm tablosuna `admin.no-active-recipient`: açık ve askıda olmayan yönetici kalmadı; §I.6 7. madde, okunamayan satıcı için admin adımları.)
 

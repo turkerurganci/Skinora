@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.API.Services.HotWallet;
 using Skinora.API.Services.Reconciliation;
+using Skinora.API.Tests.Unit.Monitoring;
 using Skinora.Shared.BackgroundJobs;
 
 namespace Skinora.API.Tests.Unit.BackgroundJobs;
@@ -14,6 +15,7 @@ namespace Skinora.API.Tests.Unit.BackgroundJobs;
 /// through the <see cref="IBackgroundJobScheduler"/> abstraction.
 /// </summary>
 [Trait("Category", "Unit")]
+[Collection(MoneyGauges.Name)] // the registrar publishes the schedule's gap
 public sealed class CronJobReconfigurerTests
 {
     private sealed class RecordingScheduler : IBackgroundJobScheduler

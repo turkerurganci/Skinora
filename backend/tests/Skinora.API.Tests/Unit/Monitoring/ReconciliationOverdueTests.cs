@@ -1,11 +1,19 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using Prometheus;
 using Skinora.API.Monitoring;
 using Skinora.API.Services.Reconciliation;
 using Skinora.Platform.Application.Wallets;
+using Skinora.Platform.Domain.Entities;
+using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Enums;
+using Skinora.Shared.Persistence;
 
 namespace Skinora.API.Tests.Unit.Monitoring;
 
@@ -36,6 +44,37 @@ public sealed class ReconciliationOverdueTests
     public void Until_The_Schedule_Is_Read_The_Gap_Is_The_Default_Ones() =>
         Assert.Equal(86_400, PrometheusReconciliationRunObserver.CreateScheduleGap(
             Metrics.WithCustomRegistry(Metrics.NewCustomRegistry())).Value);
+
+    /// <summary>T229 tur 2 bulgu 6 — the gap the alarm reads follows the schedule: at start and when an admin changes it.</summary>
+    [Fact]
+    public async Task The_Registrar_Publishes_The_Gap_Of_The_Schedule_It_Registers()
+    {
+        using var database = new SqliteConnection("DataSource=:memory:");
+        database.Open();
+        await using var services = new ServiceCollection()
+            .AddDbContext<AppDbContext>(o => o.UseSqlite(database))
+            .AddSingleton(Mock.Of<IBackgroundJobScheduler>())
+            .BuildServiceProvider();
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Database.EnsureCreated();
+            var setting = await db.Set<SystemSetting>().SingleAsync(s => s.Key == ReconciliationJobRegistrar.ScheduleCronKey);
+            setting.Value = "0 */6 * * *";
+            setting.IsConfigured = true;
+            await db.SaveChangesAsync();
+        }
+        var gap = PrometheusReconciliationRunObserver.ScheduleGap;
+        var registrar = new ReconciliationJobRegistrar(
+            services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ReconciliationJobRegistrar>.Instance);
+
+        gap.Set(0);
+        await registrar.StartAsync(default);
+        Assert.Equal(TimeSpan.FromHours(6).TotalSeconds, gap.Value);
+
+        registrar.Reconfigure("0 */12 * * *");
+        Assert.Equal(TimeSpan.FromHours(12).TotalSeconds, gap.Value);
+    }
 
     [Fact]
     public void A_Late_But_Running_Schedule_Is_Quiet_And_A_Missed_Turn_Fires()
@@ -94,7 +133,8 @@ public sealed class ReconciliationOverdueTests
             + $" - on() group_left() max(last_over_time({PrometheusReconciliationRunObserver.ScheduleGap.Name}[10m]))) or vector(0)",
             RuleBlock());
         Assert.Equal(7200, Threshold());
-        Assert.Contains("\n        for: 0m\n", RuleBlock());
+        // Tur 2 bulgu 5: a backend that was closed through the turn runs the round as it opens.
+        Assert.Contains("\n        for: 15m\n", RuleBlock());
         Assert.Matches(@"severity: warning\s+category: money", RuleBlock());
         Assert.Contains("DEPLOY_RUNBOOK §R.3", RuleBlock());
     }
