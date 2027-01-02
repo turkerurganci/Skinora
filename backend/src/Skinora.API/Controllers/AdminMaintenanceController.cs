@@ -86,6 +86,11 @@ public sealed class AdminMaintenanceController : ControllerBase
                 outcome.ErrorMessage!,
                 traceId: HttpContext.TraceIdentifier)),
 
+        MaintenanceOperationStatus.SettingsChanged => Conflict(ApiResponse<object>.Fail(
+            SettingsErrorCodes.SettingChangedConcurrently,
+            outcome.ErrorMessage!,
+            traceId: HttpContext.TraceIdentifier)),
+
         _ => StatusCode(StatusCodes.Status500InternalServerError),
     };
 

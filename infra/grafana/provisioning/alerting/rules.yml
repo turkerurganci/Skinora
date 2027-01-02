@@ -18,9 +18,65 @@
 # of the file, warning channel): grafana-rule-evaluation-failing when some
 # rules fail, grafana-alerting-unavailable — the only rule that fires on its
 # own error — when every rule fails or Grafana is not scraped.
-# noDataState is left at Grafana's default (NoData): the
-# rules end in `or vector(…)`, and a DatasourceNoData alert is routed to the
-# warning channel, never as a money alarm (policies.yml).
+#
+# T229 (⚠ PARA) — no data is not "healthy" either. A money rule used to end in
+# `or vector(0)`: a service that did not answer lost its series, the 0 stayed,
+# and an OPEN money alarm was sent as "ÇÖZÜLDÜ" within two minutes (measured on
+# 11.3.0). Every money rule now gives a healthy value only while its service is
+# READABLE; otherwise the query is empty and noDataState: KeepLast keeps the
+# state: an open alarm stays open, a quiet rule stays quiet.
+#   READABLE(w) = (min_over_time(up{job="<service>"}[3m]) == 1
+#                  and sum_over_time(up{job="<service>"}[w]) >= N
+#                  and time() - <process start of the service> > 180)
+#     no failed scrape in 3 minutes, N answers in w, and a process that old. N
+#     is what tells three good minutes from one good scrape after Prometheus
+#     itself was away (tur 1 bulgu 8): 14 of the 16 in 4m (so 3m15s after it is
+#     back; two lost samples are allowed), 95% of the scrapes in a longer w. N
+#     changes with prometheus.yml's scrape_interval; the tests compute it from
+#     there. The process start: a quick restart misses no scrape, and what the
+#     new process has not published yet read as healthy at once (tur 2 bulgu 2).
+# Four shapes (X the value, T the threshold):
+#   1 value      X or vector(0) and on() READABLE(4m)
+#       `and` binds tighter than `or`: X is always evaluated when it is there.
+#   2 window     X > T or (X or vector(0)) and on() READABLE(w)
+#       rate / increase / max_over_time shrink while samples are missing: an
+#       open alarm fell under its threshold 4-10 minutes into an outage, or just
+#       after it, and was sent as "ÇÖZÜLDÜ" (tur 1 bulgu 1). So a value under
+#       the threshold needs a readable window too; one above it never waits, an
+#       alarm is not delayed. w is the window X sums over; 4m for a ratio or a
+#       quantile, which a shorter window does not make smaller.
+#   3 window, one instance per label
+#                V or last_over_time((CARRIED)[1d:1m]) unless on() READABLE(w)
+#                V = X > T or (X >= 0 or 0 * last_over_time((SEEN)[1d:1m])
+#                              or vector(0)) and on() READABLE(w)
+#       KeepLast needs an EMPTY result: one instance left out beside another is
+#       resolved (Grafana: MissingSeries; NaN with a dropNN reduce is left out
+#       as well — both measured on 11.3.0). So the query itself gives the last
+#       answer V had for that instance while the service was readable, for up to
+#       a day. That answer may keep an open alarm open, never start one (tur 2
+#       bulgu 3: a provider's problem of this morning was announced again by an
+#       outage in the afternoon):
+#         SEEN     the counter / gauge behind X, by the same labels. An instance
+#                  that has no value now (an idle provider: 0/0) reads healthy
+#                  while the service is readable, so its last answer is not the
+#                  old bad one.
+#         CARRIED  V, for a rule that fires at once. With a `for`:
+#                  (min_over_time((V)[h:1m]) and (V)) — bad for h without a
+#                  break, h = `for` less one evaluation and longer than X's own
+#                  window. A problem that had not fired yet is not finished by
+#                  the outage.
+#   4 no default X
+#       The service publishes X as soon as it knows it; no series = not known
+#       yet (a restart), never healthy. With one instance per label X is
+#       last_over_time(metric[1d]) for the instances the running service lists
+#       in another series (the networks it probes, the wallets with a floor):
+#       one instance known first must not resolve another, still unknown one.
+# What KeepLast hides is said by monitoring-data-missing (group "Skinora
+# Alerting Watchdog", warning channel). A money rule reads ONE service: with
+# two, the half of its instances whose service stopped would be resolved.
+# NotificationAlertingProvisioningTests holds every money rule to this. The
+# other rules keep Grafana's default (NoData): DatasourceNoData goes to the
+# warning channel (policies.yml).
 apiVersion: 1
 
 groups:
@@ -54,7 +110,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network) (skinora_backend_outbound_awaiting_approval_rows) or vector(0)
+              expr: max by (network) (skinora_backend_outbound_awaiting_approval_rows) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -76,6 +132,7 @@ groups:
               refId: C
         for: 1m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -107,7 +164,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, type, row) (skinora_backend_outbound_sanctioned_destination) or vector(0)
+              expr: max by (network, type, row) (skinora_backend_outbound_sanctioned_destination) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -129,6 +186,7 @@ groups:
               refId: C
         for: 1m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -159,7 +217,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, asset, direction) (last_over_time(skinora_backend_hot_wallet_threshold_breached[10m])) or vector(0)
+              expr: max by (network, asset, direction) (last_over_time(skinora_backend_hot_wallet_threshold_breached[10m])) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -181,6 +239,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -213,7 +272,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network, scope) (last_over_time(skinora_backend_reconciliation_mismatches[10m])) or vector(0)
+              expr: max by (network, scope) (last_over_time(skinora_backend_reconciliation_mismatches[10m])) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -235,6 +294,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -264,7 +324,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (time() - max by (kind) (skinora_backend_admin_money_alarm_last_seconds)) or vector(1e12)
+              expr: (time() - max by (kind) (skinora_backend_admin_money_alarm_last_seconds)) or vector(1e12) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -286,6 +346,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -589,6 +650,7 @@ groups:
               refId: C
         for: 2m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -603,8 +665,8 @@ groups:
       # `skinora_ethereum_finalized_stall_threshold_seconds` gauge'una yazıyor
       # (ETHEREUM_FINALIZED_STALL_SECONDS), kural yaşı ona bölüyor — oran > 1.
       # Yaş scrape anında bloğun kendi zaman damgasından hesaplanır; servis
-      # başı okuyamıyorsa da yaş büyür. `or vector(0)`: servis kurulu değilken
-      # (compose profili "ethereum" kapalı) seri yoktur, kural sessiz kalır.
+      # başı okuyamıyorsa da yaş büyür. Servis kurulu değilken (compose profili
+      # "ethereum" kapalı) seri yoktur, kural sessiz kalır (KeepLast, T229).
       - uid: ethereum-finalized-stalled
         title: Ethereum Kesinleşmesi Durdu
         condition: C
@@ -615,7 +677,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max(skinora_ethereum_finalized_block_age_seconds) / max(skinora_ethereum_finalized_stall_threshold_seconds)) or vector(0)
+              expr: (max(skinora_ethereum_finalized_block_age_seconds) / max(skinora_ethereum_finalized_stall_threshold_seconds))
               instant: true
               refId: A
           - refId: C
@@ -637,6 +699,7 @@ groups:
               refId: C
         for: 2m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -666,7 +729,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_reconciliation_mismatch_total[7h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_reconciliation_mismatch_total[7h])) > 0 or (sum(increase(skinora_ethereum_reconciliation_mismatch_total[7h])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[7h]) >= 1596 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -688,6 +751,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -715,7 +779,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: min(skinora_ethereum_usdt_status_ok) or vector(1)
+              expr: min(skinora_ethereum_usdt_status_ok) or vector(1) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -737,6 +801,7 @@ groups:
               refId: C
         for: 15m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -760,7 +825,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(skinora_ethereum_outgoing_nonce_conflicts) or vector(0)
+              expr: max(skinora_ethereum_outgoing_nonce_conflicts) or vector(0) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -782,6 +847,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -807,7 +873,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (token_class) (skinora_ethereum_monitor_refused_events{token_class!="spam_token"}) or vector(0)
+              expr: max by (token_class) (skinora_ethereum_monitor_refused_events{token_class!="spam_token"}) or vector(0) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -829,6 +895,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -856,7 +923,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(skinora_ethereum_journal_behind_chain) or vector(0)
+              expr: max(skinora_ethereum_journal_behind_chain)
               instant: true
               refId: A
           - refId: C
@@ -878,6 +945,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -904,7 +972,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(skinora_ethereum_journal_ack_ahead_of_chain) or vector(0)
+              expr: max(skinora_ethereum_journal_ack_ahead_of_chain)
               instant: true
               refId: A
           - refId: C
@@ -926,6 +994,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -954,7 +1023,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_monitor_scan_failures_total[15m])) or vector(0)
+              expr: sum(increase(skinora_ethereum_monitor_scan_failures_total[15m])) > 20 or (sum(increase(skinora_ethereum_monitor_scan_failures_total[15m])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[15m]) >= 57 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -976,6 +1045,7 @@ groups:
               refId: C
         for: 5m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1004,7 +1074,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_webhook_rejected_total{status="401"}[15m])) or vector(0)
+              expr: sum(increase(skinora_ethereum_webhook_rejected_total{status="401"}[15m])) > 0 or (sum(increase(skinora_ethereum_webhook_rejected_total{status="401"}[15m])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[15m]) >= 57 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1026,6 +1096,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1052,7 +1123,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_transfer_status_unverified_total[1h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_transfer_status_unverified_total[1h])) > 0 or (sum(increase(skinora_ethereum_transfer_status_unverified_total[1h])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[1h]) >= 228 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1074,6 +1145,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1104,7 +1176,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_gas_estimate_abnormal_total[1h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_gas_estimate_abnormal_total[1h])) > 0 or (sum(increase(skinora_ethereum_gas_estimate_abnormal_total[1h])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[1h]) >= 228 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1126,6 +1198,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1156,7 +1229,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_blockchain_deposit_refund_limit_refusals_total[1h])) or vector(0)
+              expr: sum(increase(skinora_blockchain_deposit_refund_limit_refusals_total[1h])) > 0 or (sum(increase(skinora_blockchain_deposit_refund_limit_refusals_total[1h])) or vector(0)) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-blockchain-sidecar"}[1h]) >= 228 and time() - skinora_blockchain_process_start_time_seconds{job="skinora-blockchain-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1178,6 +1251,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1210,7 +1284,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_deposit_refund_limit_refusals_total[1h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_deposit_refund_limit_refusals_total[1h])) > 0 or (sum(increase(skinora_ethereum_deposit_refund_limit_refusals_total[1h])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[1h]) >= 228 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1232,6 +1306,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1583,7 +1658,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(rate(skinora_blockchain_tron_api_errors_total[5m])) or vector(0)
+              expr: sum(rate(skinora_blockchain_tron_api_errors_total[5m])) > 0.1 or (sum(rate(skinora_blockchain_tron_api_errors_total[5m])) or vector(0)) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-blockchain-sidecar"}[5m]) >= 19 and time() - skinora_blockchain_process_start_time_seconds{job="skinora-blockchain-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1605,6 +1680,7 @@ groups:
               refId: C
         for: 5m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -1650,7 +1726,7 @@ groups:
               # NoData'ya düşer — "hiç 429 yok" ile "metrik hiç gelmiyor" aynı
               # görünür. Sıfır serisi kuralı gerçekten değerlendirilebilir yapar;
               # exporter'ın kendisi düşerse `blockchain-sidecar-down` yakalar.
-              expr: sum(rate(skinora_blockchain_tron_api_errors_total{error_type="http_429"}[5m])) or vector(0)
+              expr: sum(rate(skinora_blockchain_tron_api_errors_total{error_type="http_429"}[5m])) > 0 or (sum(rate(skinora_blockchain_tron_api_errors_total{error_type="http_429"}[5m])) or vector(0)) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-blockchain-sidecar"}[5m]) >= 19 and time() - skinora_blockchain_process_start_time_seconds{job="skinora-blockchain-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1672,6 +1748,7 @@ groups:
               refId: C
         for: 2m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1717,7 +1794,7 @@ groups:
               # Oran: günlük istek gidişi / günlük bütçe. `or vector(0)`: sayaç
               # henüz yoksa seri olmaz ve kural NoData'ya düşerdi; sidecar
               # tamamen düşerse `blockchain-sidecar-down` yakalar.
-              expr: (sum(rate(skinora_blockchain_tron_api_request_duration_seconds_count[1h])) * 86400 / max(skinora_blockchain_trongrid_daily_request_budget)) or vector(0)
+              expr: (sum(rate(skinora_blockchain_tron_api_request_duration_seconds_count[1h])) * 86400 / max(skinora_blockchain_trongrid_daily_request_budget)) > 0.8 or ((sum(rate(skinora_blockchain_tron_api_request_duration_seconds_count[1h])) * 86400 / max(skinora_blockchain_trongrid_daily_request_budget)) or vector(0)) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-blockchain-sidecar"}[1h]) >= 228 and time() - skinora_blockchain_process_start_time_seconds{job="skinora-blockchain-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1739,6 +1816,7 @@ groups:
               refId: C
         for: 15m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -1770,7 +1848,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(sum by (provider) (increase(skinora_ethereum_rpc_compute_units_total[24h])) * 30 / max by (provider) (skinora_ethereum_rpc_monthly_compute_unit_budget)) or vector(0)
+              expr: max(sum by (provider) (increase(skinora_ethereum_rpc_compute_units_total[24h])) * 30 / max by (provider) (skinora_ethereum_rpc_monthly_compute_unit_budget)) > 0.8 or (max(sum by (provider) (increase(skinora_ethereum_rpc_compute_units_total[24h])) * 30 / max by (provider) (skinora_ethereum_rpc_monthly_compute_unit_budget)) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[24h]) >= 5472 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1792,6 +1870,7 @@ groups:
               refId: C
         for: 1h
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -1821,7 +1900,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(sum by (provider) (increase(skinora_ethereum_rpc_quota_rejections_total[1h])) and on (provider) skinora_ethereum_rpc_monthly_compute_unit_budget) or vector(0)
+              expr: max(sum by (provider) (increase(skinora_ethereum_rpc_quota_rejections_total[1h])) and on (provider) skinora_ethereum_rpc_monthly_compute_unit_budget) > 0 or (max(sum by (provider) (increase(skinora_ethereum_rpc_quota_rejections_total[1h])) and on (provider) skinora_ethereum_rpc_monthly_compute_unit_budget) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[1h]) >= 228 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1843,6 +1922,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -1870,7 +1950,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_ethereum_native_eth_received_total[7h])) or vector(0)
+              expr: sum(increase(skinora_ethereum_native_eth_received_total[7h])) > 0 or (sum(increase(skinora_ethereum_native_eth_received_total[7h])) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[7h]) >= 1596 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1892,6 +1972,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -1918,7 +1999,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: ((time() - max(skinora_ethereum_reconciliation_last_success_timestamp_seconds)) / max(skinora_ethereum_reconciliation_interval_seconds)) or vector(0)
+              expr: ((time() - max(skinora_ethereum_reconciliation_last_success_timestamp_seconds)) / max(skinora_ethereum_reconciliation_interval_seconds)) or ((time() - max(skinora_ethereum_process_start_time_seconds)) / max(skinora_ethereum_reconciliation_interval_seconds)) > 2.5
               instant: true
               refId: A
           - refId: C
@@ -1940,6 +2021,7 @@ groups:
               refId: C
         for: 10m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -1969,7 +2051,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max(skinora_ethereum_transfer_wait_seconds{kind=~"fee_cap|unmined"}) / max(skinora_ethereum_transfer_wait_alarm_seconds)) or vector(0)
+              expr: (max(skinora_ethereum_transfer_wait_seconds{kind=~"fee_cap|unmined"}) / max(skinora_ethereum_transfer_wait_alarm_seconds)) or vector(0) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -1991,6 +2073,7 @@ groups:
               refId: C
         for: 2m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2013,7 +2096,10 @@ groups:
       # service publishes next to it (ETHEREUM_FUEL_WALLET_MIN_ETH /
       # ETHEREUM_HOT_WALLET_MIN_ETH, parity with the backend's
       # blockchain.ethereum.{fuel,hot}_wallet_eth_balance_minimum). A wallet
-      # without a mounted key publishes no series and stays quiet.
+      # without a mounted key publishes no series and stays quiet. T229 tur 2
+      # bulgu 4: after a start the floors are there at once and each balance
+      # when it is read; until then a wallet keeps its last one, so the wallet
+      # read first does not resolve the other one's alarm.
       - uid: ethereum-wallet-eth-low
         title: Ethereum Platform Cüzdanında ETH Az
         condition: C
@@ -2024,7 +2110,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (min by (wallet) (skinora_ethereum_wallet_eth_balance) / min by (wallet) (skinora_ethereum_wallet_eth_floor)) or vector(1)
+              expr: (min by (wallet) (last_over_time(skinora_ethereum_wallet_eth_balance[1d])) / min by (wallet) (skinora_ethereum_wallet_eth_floor))
               instant: true
               refId: A
           - refId: C
@@ -2046,6 +2132,7 @@ groups:
               refId: C
         for: 10m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2077,7 +2164,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max by (network) (skinora_backend_outbound_pending_oldest_seconds) / max by (network) (skinora_backend_outbound_pending_alarm_seconds)) or vector(0)
+              expr: (max by (network) (skinora_backend_outbound_pending_oldest_seconds) / max by (network) (skinora_backend_outbound_pending_alarm_seconds)) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2099,6 +2186,7 @@ groups:
               refId: C
         for: 5m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2127,7 +2215,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: histogram_quantile(0.95, sum by (le) (rate(skinora_ethereum_rpc_request_duration_seconds_bucket[10m]))) or vector(0)
+              expr: histogram_quantile(0.95, sum by (le) (rate(skinora_ethereum_rpc_request_duration_seconds_bucket[10m]))) > 3 or (histogram_quantile(0.95, sum by (le) (rate(skinora_ethereum_rpc_request_duration_seconds_bucket[10m]))) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2149,6 +2237,7 @@ groups:
               refId: C
         for: 15m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2175,7 +2264,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max by (network) (skinora_backend_outbound_pending_rows) / max by (network) (skinora_backend_outbound_pending_rows_alarm_threshold)) or vector(0)
+              expr: (max by (network) (skinora_backend_outbound_pending_rows) / max by (network) (skinora_backend_outbound_pending_rows_alarm_threshold)) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2197,6 +2286,7 @@ groups:
               refId: C
         for: 15m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2224,7 +2314,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max by (network) (last_over_time(skinora_backend_reconciliation_last_run_failed[10m]))) or vector(0)
+              expr: (max by (network) (last_over_time(skinora_backend_reconciliation_last_run_failed[10m]))) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2246,6 +2336,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2257,14 +2348,78 @@ groups:
             turda kontrol edilmedi. Alarm, o ağın sonraki bir turu tamamlanınca kalkar
             (tur reconciliation.schedule_cron ile çalışır). Bakiyeler 30 saniyelik zaman
             aşımı altında 10'ar adreslik parçalarla okunur ve düşen parça 30 saniye arayla
-            iki kez daha denenir; bu alarm üçü de düştü demektir. Yavaş bir sağlayıcı
+            iki kez daha denenir; bu alarm üçü de düştü demektir. Henüz açılmamış servis
+            önce 10 dakika beklenir: açılıştan sonra geldiyse servis kalkmamıştır. Yavaş bir sağlayıcı
             (ethereum-rpc-latency-high) ya da çökmüş servis burada görünür
             (DEPLOY_RUNBOOK §J).
+
+      # T229 tur 1 bulgu 2 (⚠ PARA) — a daily round that never runs reported
+      # nothing: reconciliation-network-failed needs a round that ran. Seen with
+      # the job's own lock (SkipWhenRunning) left in a dead session: every turn
+      # was skipped without a word. Value = how late the next success is: the age
+      # of the last one minus the longest gap of the schedule
+      # (reconciliation.schedule_cron; 24 h by default), so another schedule does
+      # not raise it. 2 h = the hour a round may take (reconciliation-run-too-long)
+      # + the 11 minutes it may wait for a service + slack. No success yet (a new
+      # installation) or a closed network has no series: quiet. `for` 15 min (tur 2
+      # bulgu 5): a backend that was closed through a turn runs the round as it
+      # opens; without it the alarm fired first and was resolved minutes later.
+      # A schedule changed to a tighter one fires until its first round
+      # (DEPLOY_RUNBOOK §P.4).
+      - uid: reconciliation-overdue
+        title: Bir Ağın Defter Mutabakatı Gecikti
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: (time() - max by (network) (last_over_time(skinora_backend_reconciliation_last_success_timestamp_seconds[10m])) - on() group_left() max(last_over_time(skinora_backend_reconciliation_schedule_gap_seconds[10m]))) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [7200]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 15m
+        execErrState: KeepLast
+        noDataState: KeepLast
+        labels:
+          severity: warning
+          category: money
+        annotations:
+          summary: '{{ .Labels.network }} ağının defteri zamanında kontrol edilmedi'
+          description: >-
+            Bu ağın son başarılı defter mutabakatı, takvimin (reconciliation.schedule_cron,
+            varsayılan her gün 03:00 UTC) izin verdiğinden 2 saatten fazla eski. Uyuşmazlık
+            bulunmuş değildir, ama defter zincirle karşılaştırılmıyor: para eksilse
+            görülmez. Aynı ağda "Bir Ağda Defter Mutabakatı Turu Başarısız" da çalıyorsa
+            tur koşuyor ama bakiyeleri okuyamıyordur; önce onu giderin. Çalmıyorsa tur hiç
+            koşmuyordur: işin kilidi ölü bir veritabanı oturumunda kalmış olabilir
+            (DEPLOY_RUNBOOK §R.3). Alarm sonraki başarılı turda kalkar.
 
       # T180 (08 §11.8, öneriyle kaydedildi — ⚠) — defter mutabakatı artık bütün
       # izlenen adresleri okur ve adres sayısıyla uzar. İlk ölçü süren turu, ikincisi
       # bitmiş son turu verir (tur iki değerlendirme arasında bitse de görülür);
-      # sonraki tur bir saatten kısa sürünce kalkar.
+      # sonraki tur bir saatten kısa sürünce kalkar. T229 tur 2 bulgu 1 (⚠ PARA):
+      # yeniden başlamadan sonra biten tur olmadığı için ikinci ölçü yoktur ve
+      # ilk karşılaştırma hiçbir şey vermez; üçüncü parça süren turu tek başına
+      # okur, yalnız sınırın üstünde: altında "sağlıklı" da demez, açık alarm kalır.
       - uid: reconciliation-run-too-long
         title: Defter Mutabakatı Turu Bir Saati Geçti
         condition: C
@@ -2275,7 +2430,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max(time() - (skinora_backend_reconciliation_run_started_timestamp_seconds > 0)) > max(skinora_backend_reconciliation_last_run_duration_seconds)) or max(skinora_backend_reconciliation_last_run_duration_seconds) or vector(0)
+              expr: (max(time() - (skinora_backend_reconciliation_run_started_timestamp_seconds > 0)) > max(skinora_backend_reconciliation_last_run_duration_seconds)) or max(skinora_backend_reconciliation_last_run_duration_seconds) or (max(time() - (skinora_backend_reconciliation_run_started_timestamp_seconds > 0)) > 3600)
               instant: true
               refId: A
           - refId: C
@@ -2297,6 +2452,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2319,7 +2475,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (sum by (network, flow, basis) (increase(skinora_backend_gas_fee_fallback_charged_total[1h]))) or vector(0)
+              expr: (sum by (network, flow, basis) (increase(skinora_backend_gas_fee_fallback_charged_total[1h]))) > 0 or ((sum by (network, flow, basis) (increase(skinora_backend_gas_fee_fallback_charged_total[1h]))) >= 0 or 0 * last_over_time((sum by (network, flow, basis) (skinora_backend_gas_fee_fallback_charged_total))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[1h]) >= 228 and time() - process_start_time_seconds{job="skinora-backend"} > 180) or last_over_time(((sum by (network, flow, basis) (increase(skinora_backend_gas_fee_fallback_charged_total[1h]))) > 0 or ((sum by (network, flow, basis) (increase(skinora_backend_gas_fee_fallback_charged_total[1h]))) >= 0 or 0 * last_over_time((sum by (network, flow, basis) (skinora_backend_gas_fee_fallback_charged_total))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[1h]) >= 228 and time() - process_start_time_seconds{job="skinora-backend"} > 180))[1d:1m]) unless on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[1h]) >= 228 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2341,6 +2497,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2464,7 +2621,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max by (network) (skinora_backend_deposit_refund_limit_held_rows)) or vector(0)
+              expr: (max by (network) (skinora_backend_deposit_refund_limit_held_rows)) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2486,6 +2643,7 @@ groups:
               refId: C
         for: 0m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2520,7 +2678,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max(skinora_backend_outbound_dispatch_paused)) or vector(0)
+              expr: (max(skinora_backend_outbound_dispatch_paused)) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2542,6 +2700,7 @@ groups:
               refId: C
         for: 30m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -2574,7 +2733,7 @@ groups:
       # The keeper restarts a chain after 120 s of silence, so 5 min means the
       # restart did not work (or the keeper itself is not running: the series
       # is a time, it ages when nobody writes it). A stopped backend has no
-      # series at all: this rule then reads vector(0) and backend-down fires.
+      # series at all: this rule then keeps its state and backend-down fires.
       - uid: job-chain-stopped
         title: Kendini Yenileyen Arka Plan İşi Durdu
         condition: C
@@ -2585,7 +2744,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0)
+              expr: max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2607,6 +2766,7 @@ groups:
               refId: C
         for: 1m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2635,7 +2795,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0)
+              expr: max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2657,6 +2817,7 @@ groups:
               refId: C
         for: 5m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2684,7 +2845,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0)
+              expr: max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2706,6 +2867,7 @@ groups:
               refId: C
         for: 1m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2733,7 +2895,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)
+              expr: max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) > 0 or (max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) >= 0 or 0 * last_over_time((max by (scheduler) (skinora_backend_job_scheduler_stalled))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180) or last_over_time((min_over_time((max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) > 0 or (max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) >= 0 or 0 * last_over_time((max by (scheduler) (skinora_backend_job_scheduler_stalled))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180))[4m:1m]) and (max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) > 0 or (max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) >= 0 or 0 * last_over_time((max by (scheduler) (skinora_backend_job_scheduler_stalled))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)))[1d:1m]) unless on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2755,6 +2917,7 @@ groups:
               refId: C
         for: 5m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2782,7 +2945,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)
+              expr: (time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2804,6 +2967,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2837,7 +3001,10 @@ groups:
       # panel (PLATFORM_OUTAGE_DETECTED). Covers a service that is down, a
       # TronGrid / Ethereum RPC that does not answer, and Ethereum finality that
       # stopped (its /health is unhealthy then). A network without a configured
-      # service is not probed and has no series.
+      # service is not probed and has no series. T229 tur 2 bulgu 2 (⚠ PARA):
+      # the failure count starts again with the backend, so until a probe
+      # succeeds or the threshold is met it publishes no state and the last one
+      # known holds, for the networks it probes: a restart does not resolve it.
       - uid: blockchain-service-degraded
         title: Bir Ağın Blockchain Servisi Sağlıksız
         condition: C
@@ -2848,7 +3015,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: max by (network) (skinora_backend_blockchain_service_degraded) or vector(0)
+              expr: max by (network) (last_over_time(skinora_backend_blockchain_service_degraded[1d])) and on (network) skinora_backend_blockchain_service_probed
               instant: true
               refId: A
           - refId: C
@@ -2870,6 +3037,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2889,7 +3057,7 @@ groups:
       # The threshold is the service's own (TRON_SOLID_BLOCK_STALL_SECONDS, 300 s;
       # normal age ~60 s = 19 blocks x 3 s). Before the first read the age counts
       # from the service's start, so a service that never reaches the chain fires
-      # too. `or vector(0)`: no TRON service scraped, no series.
+      # too.
       - uid: tron-solid-block-stalled
         title: TRON Kesin Bloğu İlerlemiyor
         condition: C
@@ -2900,7 +3068,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (max(skinora_blockchain_tron_solid_block_age_seconds) / max(skinora_blockchain_tron_solid_block_stall_threshold_seconds)) or vector(0)
+              expr: (max(skinora_blockchain_tron_solid_block_age_seconds) / max(skinora_blockchain_tron_solid_block_stall_threshold_seconds))
               instant: true
               refId: A
           - refId: C
@@ -2922,6 +3090,7 @@ groups:
               refId: C
         for: 2m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: critical
           category: money
@@ -2955,7 +3124,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) or vector(0)
+              expr: (sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) > 0.5 or ((sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) >= 0 or 0 * last_over_time((sum by (provider) (skinora_ethereum_rpc_request_duration_seconds_count))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180) or last_over_time((min_over_time(((sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) > 0.5 or ((sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) >= 0 or 0 * last_over_time((sum by (provider) (skinora_ethereum_rpc_request_duration_seconds_count))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180))[11m:1m]) and ((sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) > 0.5 or ((sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count{outcome=~"transport|chain_mismatch"}[10m])) / sum by (provider) (rate(skinora_ethereum_rpc_request_duration_seconds_count[10m]))) >= 0 or 0 * last_over_time((sum by (provider) (skinora_ethereum_rpc_request_duration_seconds_count))[1d:1m]) or vector(0)) and on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)))[1d:1m]) unless on() (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= 14 and time() - skinora_ethereum_process_start_time_seconds{job="skinora-ethereum-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -2977,6 +3146,7 @@ groups:
               refId: C
         for: 10m
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -3007,7 +3177,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: (time() - max by (network) (last_over_time(skinora_backend_hot_wallet_last_check_timestamp_seconds[10m]))) or vector(0)
+              expr: (time() - max by (network) (last_over_time(skinora_backend_hot_wallet_last_check_timestamp_seconds[10m]))) or vector(0) and on() (min_over_time(up{job="skinora-backend"}[3m]) == 1 and sum_over_time(up{job="skinora-backend"}[4m]) >= 14 and time() - process_start_time_seconds{job="skinora-backend"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -3029,6 +3199,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -3058,7 +3229,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_blockchain_energy_delegation_stranded_total[6h])) or vector(0)
+              expr: sum(increase(skinora_blockchain_energy_delegation_stranded_total[6h])) > 0 or (sum(increase(skinora_blockchain_energy_delegation_stranded_total[6h])) or vector(0)) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-blockchain-sidecar"}[6h]) >= 1368 and time() - skinora_blockchain_process_start_time_seconds{job="skinora-blockchain-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -3080,6 +3251,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -3107,7 +3279,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: sum(increase(skinora_blockchain_incoming_transfer_held_total[2h])) or vector(0)
+              expr: sum(increase(skinora_blockchain_incoming_transfer_held_total[2h])) > 0 or (sum(increase(skinora_blockchain_incoming_transfer_held_total[2h])) or vector(0)) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1 and sum_over_time(up{job="skinora-blockchain-sidecar"}[2h]) >= 456 and time() - skinora_blockchain_process_start_time_seconds{job="skinora-blockchain-sidecar"} > 180)
               instant: true
               refId: A
           - refId: C
@@ -3129,6 +3301,7 @@ groups:
               refId: C
         for: 0s
         execErrState: KeepLast
+        noDataState: KeepLast
         labels:
           severity: warning
           category: money
@@ -3335,3 +3508,71 @@ groups:
             locked"), Prometheus Grafana'nın /metrics adresine ulaşamıyor. Nedeni
             Grafana → Alerting → Alert rules listesinde bu kuralın örneğindeki "Error"
             notundadır (DEPLOY_RUNBOOK §P.4).
+
+      # T229 (⚠ PARA, backlog GrafanaSqliteLockFalseMoneyAlert) — the data
+      # itself: Prometheus cannot read a service the money rules depend on. The
+      # rules are evaluated without an error then (the two watchdogs above see
+      # nothing), they find no series and keep their last state. One instance
+      # per service (label job). It reads the scrape half of the money rules' own
+      # READABLE(4m), so this rule is at 1 while the scrapes keep them from
+      # taking "no series" for healthy (the three minutes after a process start
+      # are not missing data); absent_over_time: the job is gone from
+      # prometheus.yml.
+      # Ethereum only while the backend probes it (the service is optional; 1d
+      # keeps the instance while the backend is down too).
+      #   for  9m = the owner's 6 minutes without a break (2026-12-13, above)
+      #        + the 3m window one lost scrape fills. A deployment restart or a
+      #        lost scrape sends nothing; a service that answers only now and
+      #        then is heard too. Message 9m40s-11m after the start.
+      # Not a second copy of backend-down / blockchain-sidecar-down (2 min,
+      # "restart it"): this one says the open and quiet money alarms are frozen.
+      # noDataState: Alerting — no answer at all to this query is missing data.
+      - uid: monitoring-data-missing
+        title: İzleme Verisi Gelmiyor
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: max by (job) (min_over_time(up{job="skinora-backend"}[3m]) * (sum_over_time(up{job="skinora-backend"}[4m]) >= bool 14) < bool 1) or absent_over_time(up{job="skinora-backend"}[3m]) or max by (job) (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) * (sum_over_time(up{job="skinora-blockchain-sidecar"}[4m]) >= bool 14) < bool 1) or absent_over_time(up{job="skinora-blockchain-sidecar"}[3m]) or (max by (job) (min_over_time(up{job="skinora-ethereum-sidecar"}[3m]) * (sum_over_time(up{job="skinora-ethereum-sidecar"}[4m]) >= bool 14) < bool 1) or absent_over_time(up{job="skinora-ethereum-sidecar"}[3m])) and on() last_over_time(skinora_backend_blockchain_service_degraded{network="ETHEREUM"}[1d])
+              instant: true
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+              refId: C
+        for: 9m
+        execErrState: KeepLast
+        noDataState: Alerting
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ .Labels.job }} hizmetinden izleme verisi gelmiyor — para alarmları son durumunda bekliyor'
+          description: >-
+            Bu bir para olayı değil, izleme hatasıdır. Prometheus bu hizmetin ölçümlerini
+            yaklaşık 9 dakikadır okuyamıyor. Hizmete bağlı para kuralları bu
+            sürede son durumunda kalır: açık para alarmı "çözüldü" sayılmaz, yeni bir para
+            olayı da alarm üretmez. Yapılacak: (1) hizmet ayakta mı bakın
+            (docker compose ps ve hizmetin günlüğü); duruyorsa başlatın. (2) Ayaktaysa
+            Prometheus'un Targets sayfasında hizmetin "last error" satırı nedeni yazar (ağ,
+            zaman aşımı, /metrics hatası). (3) Veri dönene kadar o hizmetin para işlerini
+            elle izleyin: bekleyen ödeme ve iadeler, sıcak cüzdan bakiyesi, admin gelen
+            kutusu. Veri dönünce kurallar kendiliğinden yeniden değerlendirilir; o anda
+            gelen para alarmı gerçektir, açık kalanın kapanması ise kuralın baktığı süre
+            kadar gecikebilir. Adımlar: DEPLOY_RUNBOOK §P.4.

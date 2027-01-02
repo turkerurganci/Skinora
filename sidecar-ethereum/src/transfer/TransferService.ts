@@ -287,6 +287,13 @@ export interface FuelDeps {
   readonly onMined?: (deposit: string, wei: bigint, block: bigint, hash: string) => void;
 }
 
+/**
+ * How long after the first check of a start the lists of stopped accounts are
+ * complete: the backend asks for every waiting send each minute, so a stopped
+ * account is checked again well within it.
+ */
+export const JOURNAL_LIST_SETTLE_MS = 10 * 60 * 1000;
+
 /** 24 hours, for the fuel daily cap (counted from the journal — T152 karar (xii)). */
 export const FUEL_DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -493,6 +500,8 @@ export class TransferService {
   private readonly idLocks = new KeyedMutex();
   private readonly behind = new Map<string, JournalBehind>();
   private readonly ackAhead = new Map<string, AcknowledgementAhead>();
+  /** When the first account's nonce was compared with the journal since the start; the two maps say nothing before. */
+  private journalCheckedAt: number | null = null;
   private readonly now: () => number;
   /** Canonical fuel wallet address (from its key), or null. */
   private readonly fuelAddress: string | null;
@@ -1063,6 +1072,21 @@ export class TransferService {
     return [...this.behind.values()];
   }
 
+  /**
+   * T229 (⚠ PARA) — what the two journal alarms read: how many accounts the list
+   * holds. An empty list is not "none" (null) right after a start: it is filled by
+   * the check before each signature, and the first account checked may be a sound
+   * one. It counts as none {@link JOURNAL_LIST_SETTLE_MS} after the first check. An
+   * account that is on the list counts at once, whatever the others do.
+   */
+  journalAlarmCount(accounts: readonly unknown[]): number | null {
+    if (accounts.length > 0) return accounts.length;
+    return this.journalCheckedAt !== null &&
+      this.now() - this.journalCheckedAt >= JOURNAL_LIST_SETTLE_MS
+      ? 0
+      : null;
+  }
+
   /** Accounts whose configured acknowledgement is above the chain nonce — ignored (yönetici kararı (a)). */
   acknowledgementsAheadOfChain(): AcknowledgementAhead[] {
     return [...this.ackAhead.values()];
@@ -1508,6 +1532,7 @@ export class TransferService {
   private async nextNonce(from: string, block: bigint): Promise<number> {
     const latestCount = await this.deps.rpc.getTransactionCount(from, block);
     const pendingCount = await this.deps.rpc.getPendingTransactionCount(from);
+    this.journalCheckedAt ??= this.now();
     const journalNext = this.deps.journal
       .bySender(from)
       .reduce((next, r) => (r.nonce + 1 > next ? r.nonce + 1 : next), 0);

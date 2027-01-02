@@ -125,8 +125,8 @@ export class Reconciler {
   constructor(private readonly deps: ReconcilerDeps) {
     this.now = deps.now ?? (() => Date.now());
     reconciliationIntervalSeconds.set(deps.intervalMs / 1000);
-    // "Fresh" at start: the stale alarm counts from process start until the first round.
-    reconciliationLastSuccess.set(Math.floor(this.now() / 1000));
+    // Not known until the first round completes; the stale alarm counts from the process start until then.
+    reconciliationLastSuccess.remove();
   }
 
   start(): void {

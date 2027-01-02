@@ -33,6 +33,18 @@ function ruleBlock(uid: string): string {
   return text.slice(start, next < 0 ? undefined : next);
 }
 
+/**
+ * T229 — a TRON money rule counts "no such series" as healthy only when this
+ * process is three minutes old. With the name wrong none of them would ever clear.
+ */
+it('the process start the money rules read is one of the sidecar’s default metrics', () => {
+  const started = 'skinora_blockchain_process_start_time_seconds';
+  expect(ruleBlock('tron-api-errors-high')).toContain(
+    `time() - ${started}{job="skinora-blockchain-sidecar"} > 180`,
+  );
+  expect(client.register.getSingleMetric(started)).toBeDefined();
+});
+
 describe('tron-quota-projection — wired to the series the sidecar exports', () => {
   const block = ruleBlock('tron-quota-projection');
   const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';
@@ -61,7 +73,8 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
     const block = ruleBlock('tron-solid-block-stalled');
     const age = (await solidBlockAgeSeconds.get()).name;
     const threshold = (await solidBlockStallThresholdSeconds.get()).name;
-    expect(block).toContain(`(max(${age}) / max(${threshold})) or vector(0)`);
+    // T229 — no healthy value of its own: no series means "not read yet".
+    expect(block).toContain(`expr: (max(${age}) / max(${threshold}))\n`);
     expect(block).toMatch(/type: gt\s+params: \[1\]/);
     expect(block).toMatch(/severity: critical\n\s+category: money/);
   });
@@ -69,7 +82,7 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
   it('tron-energy-delegation-stranded reads the stranded counter', async () => {
     const block = ruleBlock('tron-energy-delegation-stranded');
     const name = (await energyDelegationStrandedTotal.get()).name;
-    expect(block).toContain(`sum(increase(${name}[6h])) or vector(0)`);
+    expect(block).toContain(`(sum(increase(${name}[6h])) or vector(0))`);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/category: money/);
   });
@@ -77,7 +90,7 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
   it('tron-incoming-transfer-held reads the held-transfer counter', async () => {
     const block = ruleBlock('tron-incoming-transfer-held');
     const name = (await transfersHeldTotal.get()).name;
-    expect(block).toContain(`sum(increase(${name}[2h])) or vector(0)`);
+    expect(block).toContain(`(sum(increase(${name}[2h])) or vector(0))`);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/category: money/);
   });
@@ -195,7 +208,9 @@ describe('tron-deposit-refund-limit-refused (T172b) — wired to the series the 
     const block = ruleBlock('tron-deposit-refund-limit-refused');
     const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';
     const { name } = await depositRefundLimitRefusalsTotal.get();
-    expect(expr).toBe(`sum(increase(${name}[1h])) or vector(0)`);
+    // T229 — a count under the threshold counts only on a readable window: NotificationAlertingProvisioningTests.
+    const count = `sum(increase(${name}[1h]))`;
+    expect(expr.startsWith(`${count} > 0 or (${count} or vector(0)) and on() (`)).toBe(true);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/for: 0m/);
     expect(block).toMatch(/severity: critical/);

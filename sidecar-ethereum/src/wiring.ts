@@ -14,11 +14,19 @@ import { EthFeeEstimationService } from './fee/FeeEstimationService.js';
 import { MAX_SIGNABLE_GAS_LIMIT } from './fee/feeMath.js';
 import { EthPriceService, type EthPriceServiceOptions } from './price/EthPriceService.js';
 import { ethUsdFromPriceService } from './transfer/FeePolicy.js';
-import { FeeWaitTracker } from './transfer/FeeWaitTracker.js';
+import {
+  FEE_CAP_WAIT_REASONS,
+  FeeWaitTracker,
+  GAS_WAIT_REASONS,
+} from './transfer/FeeWaitTracker.js';
 import { TransferGuard } from './transfer/TransferGuard.js';
 import { DepositRefundPermitStore } from './transfer/DepositRefundPermits.js';
 import { checksummedEvmAddress } from './address/evmAddress.js';
-import { depositRefundPermitsTotal, publishAlarmCountersAtZero } from './metrics.js';
+import {
+  depositRefundPermitsTotal,
+  publishAlarmCountersAtZero,
+  setTransferWaitSource,
+} from './metrics.js';
 import { TransferService } from './transfer/TransferService.js';
 import type { TxJournal } from './transfer/TxJournal.js';
 import type { EthereumHdWallet } from './wallet/HdWalletService.js';
@@ -250,6 +258,15 @@ export function buildOutbound(config: OutboundConfig, deps: OutboundDeps) {
         ? (deposit, wei, block, hash) => deps.fuelLedger?.record(deposit, wei, block, hash)
         : undefined,
     },
+  });
+  setTransferWaitSource({
+    feeCapWaitSeconds: () => feeWaits.longestWaitSeconds(FEE_CAP_WAIT_REASONS),
+    unminedSeconds: () => transfers.oldestUnminedSeconds(),
+    gasWaitSeconds: () => feeWaits.longestWaitSeconds(GAS_WAIT_REASONS),
+    nonceConflicts: () => transfers.nonceConflictCount(),
+    journalBehindChain: () => transfers.journalAlarmCount(transfers.journalBehindChain()),
+    journalAckAheadOfChain: () =>
+      transfers.journalAlarmCount(transfers.acknowledgementsAheadOfChain()),
   });
   const fuelLedgerSeeded = deps.fuelLedger ? seedFuelLedger(journal, deps.fuelLedger) : 0;
 

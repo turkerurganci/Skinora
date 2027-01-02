@@ -70,6 +70,9 @@ public sealed class RecurringJobRescuer
     /// <summary>Twice the minute Hangfire's scheduler itself waits for the job's lock.</summary>
     public static readonly TimeSpan LockedJobGrace = TimeSpan.FromMinutes(2);
 
+    /// <summary>A keeper's lock that stays held is logged again after this long, not at every pass.</summary>
+    public static readonly TimeSpan HeldLockReminder = TimeSpan.FromHours(1);
+
     public const int BatchSize = 100;
 
     private readonly JobStorage _storage;
@@ -82,6 +85,10 @@ public sealed class RecurringJobRescuer
     // once; Hangfire gets one grace period to hand them out.
     private readonly DateTime _startedAt;
     private readonly HashSet<string> _unusable = [];
+
+    // Jobs whose rescue lock was held in the last pass: the turn that is missing and when it was logged.
+    private Dictionary<string, (DateTime? DueAt, DateTime LoggedAt)> _heldLocks = [];
+    private Dictionary<string, (DateTime? DueAt, DateTime LoggedAt)> _heldLocksOfThisPass = [];
 
     public RecurringJobRescuer(
         JobStorage storage,
@@ -101,6 +108,7 @@ public sealed class RecurringJobRescuer
         var now = _clock.GetUtcNow().UtcDateTime;
         if (now - _startedAt < _grace) return RecurringJobRescueResult.Nothing;
 
+        _heldLocksOfThisPass = [];
         int late = 0, queued = 0, reopened = 0;
         foreach (var id in Ids(0, JobHelper.ToTimestamp(now - _grace)))
         {
@@ -118,6 +126,9 @@ public sealed class RecurringJobRescuer
             closed.Add(id);
             if (done) reopened++;
         }
+
+        // A lock not met in this pass was released: held again, it is news again.
+        _heldLocks = _heldLocksOfThisPass;
 
         if (queued > 0)
         {
@@ -147,7 +158,13 @@ public sealed class RecurringJobRescuer
             if (found == Condition.Fine || LastRunIsNotOver(connection, record, now)) return (found, false);
 
             using var keeperLock = TryLock(connection, KeeperLock(id));
-            if (keeperLock is null) return (found, false); // another keeper is at it
+            if (keeperLock is null)
+            {
+                // Another keeper is at it. One that died leaves the lock in its session; going
+                // around it would queue the job twice beside a slow one, so the log asks for help.
+                if (!(now - record.DueAt < LockedJobGrace)) ReportHeldLock(id, record.DueAt, now);
+                return (found, false);
+            }
             // The resource Hangfire itself locks for one recurring job.
             using var jobLock = TryLock(connection, $"lock:recurring-job:{id}");
             if (jobLock is null)
@@ -176,6 +193,22 @@ public sealed class RecurringJobRescuer
             _logger.LogError(ex, "Recurring job {RecurringJob} could not be queued; the next pass tries again.", id);
             return (found, false);
         }
+    }
+
+    /// <summary>Logs at once, then every <see cref="HeldLockReminder"/> while the same turn waits behind the lock.</summary>
+    private void ReportHeldLock(string id, DateTime? dueAt, DateTime now)
+    {
+        if (_heldLocks.TryGetValue(id, out var known) && known.DueAt == dueAt && now - known.LoggedAt < HeldLockReminder)
+        {
+            _heldLocksOfThisPass[id] = known;
+            return;
+        }
+
+        _heldLocksOfThisPass[id] = (dueAt, now);
+        _logger.LogWarning(
+            "Recurring job {RecurringJob} is late and another session holds its rescue lock {Lock}; it is not queued here. "
+            + "Logged again every {Reminder} while it lasts: then that session is probably dead (DEPLOY_RUNBOOK §R.3).",
+            id, KeeperLock(id), HeldLockReminder);
     }
 
     /// <summary>

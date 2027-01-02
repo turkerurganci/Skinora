@@ -35,4 +35,7 @@ public abstract record UpdateSettingOutcome
     /// shows it and the update endpoint refuses it.
     /// </summary>
     public sealed record ReadOnly(string Key) : UpdateSettingOutcome;
+
+    /// <summary>T229 — another admin saved the setting between this update's read and write; nothing was written.</summary>
+    public sealed record ChangedConcurrently(string Key) : UpdateSettingOutcome;
 }

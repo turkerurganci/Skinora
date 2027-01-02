@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Skinora.Transactions.Application.Reconciliation;
+using Skinora.Transactions.Application.Settlement;
 
 namespace Skinora.API.Services.Reconciliation;
 
@@ -23,6 +24,8 @@ public sealed class ReconciliationJob
     /// morning trading peak.
     /// </summary>
     public const string DefaultCron = "0 3 * * *";
+
+    public const string ConcurrencyLockResource = "skinora:blockchain-reconciliation";
 
     private readonly IReconciliationService _service;
     private readonly ILogger<ReconciliationJob> _logger;
@@ -57,5 +60,8 @@ public sealed class ReconciliationJob
     }
 
     // Hangfire requires Expression<Action<T>> for the recurring registration.
+    // T229 — one round at a time: a round may wait for a service, and the daily
+    // one or the keeper's copy (T226) that comes due meanwhile is covered by it.
+    [SkipWhenRunning(ConcurrencyLockResource)]
     public void Execute() => ExecuteAsync().GetAwaiter().GetResult();
 }

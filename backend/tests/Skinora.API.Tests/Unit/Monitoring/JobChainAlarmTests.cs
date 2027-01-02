@@ -201,7 +201,10 @@ public sealed class JobChainAlarmTests : IDisposable
     {
         var name = $"closed-{Guid.NewGuid():N}";
         var keeper = NewKeeper();
-        new RecurringJobManager(_storage).AddOrUpdate(name, () => Console.WriteLine(), "0 3 * * *");
+        // Its turn is half a day away whenever the test runs: with a fixed hour a run just
+        // before it met a late turn as well.
+        var turn = _clock.GetUtcNow().AddHours(12);
+        new RecurringJobManager(_storage).AddOrUpdate(name, () => Console.WriteLine(), $"{turn.Minute} {turn.Hour} * * *");
         _clock.Advance(TimeSpan.FromMinutes(1));
         await keeper.RunOnceAsync(default);
         Assert.False(ClosedAlarm(name));
@@ -220,15 +223,15 @@ public sealed class JobChainAlarmTests : IDisposable
 
     [Theory]
     [InlineData("job-chain-stopped", "1m",
-        "max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0)")]
+        "max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0) and on() (")]
     [InlineData("outbox-not-draining", "1m",
-        "max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0)")]
+        "max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0) and on() (")]
     [InlineData("job-scheduler-stalled", "5m",
-        "max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)")]
+        "max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) > 0 or (")]
     [InlineData("recurring-job-closed", "0s",
-        "(time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)")]
+        "(time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12) and on() (")]
     [InlineData("restart-recovery-pending", "5m",
-        "max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0)")]
+        "max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0) and on() (")]
     public void Rule_ReadsThePublishedSeries_AsACriticalMoneyAlarm(string uid, string pending, string expression)
     {
         string[] published =
@@ -241,7 +244,8 @@ public sealed class JobChainAlarmTests : IDisposable
         ];
         Assert.Contains(published, name => expression.Contains(name, StringComparison.Ordinal));
         var block = RuleBlock(uid);
-        Assert.Contains($"expr: {expression}\n", block);
+        // T229 — when the healthy value counts: NotificationAlertingProvisioningTests.
+        Assert.Contains($"expr: {expression}", block);
         Assert.Contains($"\n        for: {pending}\n", block);
         Assert.Matches(@"severity: critical\s+category: money", block);
     }

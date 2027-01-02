@@ -13,7 +13,7 @@ import { decodeTransferCall } from './erc20.js';
 import { FeeWaitTracker } from './FeeWaitTracker.js';
 import { TransferDeferredError } from './FeePolicy.js';
 import { TransferGuard } from './TransferGuard.js';
-import { TransferService, type PayoutRequest } from './TransferService.js';
+import { JOURNAL_LIST_SETTLE_MS, TransferService, type PayoutRequest } from './TransferService.js';
 import { TxJournal } from './TxJournal.js';
 import { DepositRefundPermitStore, type PermitEvent } from './DepositRefundPermits.js';
 import { checksummedEvmAddress } from '../address/evmAddress.js';
@@ -1444,6 +1444,38 @@ describe('journal behind chain — signing stops (bulgu 5, yönetici kararı)', 
     chain.pendingForeign.clear(); // dropped from the mempool
     expect((await service.payout(payout())).nonce).toBe(0);
     expect(service.journalBehindChain()).toEqual([]);
+  });
+
+  /**
+   * T229 tur 2 bulgu 4 (⚠ PARA) — the lists start empty: a sound account checked
+   * first resolved the open alarm of the stopped one. An account that cannot be
+   * read must not silence another one's alarm either.
+   */
+  it('after a start the alarm count is unknown until the lists are complete; a stopped account counts at once', async () => {
+    chain.foreignSend(DEPOSIT.address);
+    const { service } = build();
+    expect(JOURNAL_LIST_SETTLE_MS).toBe(10 * 60 * 1000); // runbook §P.4
+    const behind = () => service.journalAlarmCount(service.journalBehindChain());
+    const ahead = () => service.journalAlarmCount(service.acknowledgementsAheadOfChain());
+    clock += JOURNAL_LIST_SETTLE_MS;
+    expect(behind()).toBeNull(); // nothing checked, however long ago it started
+
+    await service.payout(payout()); // the hot wallet is sound
+    expect(behind()).toBeNull();
+    clock += JOURNAL_LIST_SETTLE_MS - 1;
+    await service.payout(payout(2)); // a later check does not start the wait again
+    expect(behind()).toBeNull();
+    clock += 1;
+    expect(behind()).toBe(0);
+    expect(ahead()).toBe(0);
+  });
+
+  it('a stopped account is counted at its first check, with nothing known about the others', async () => {
+    chain.foreignSend(HOT.address);
+    const { service } = build();
+    await expect(service.payout(payout())).rejects.toMatchObject({ code: 'JOURNAL_BEHIND_CHAIN' });
+    expect(service.journalAlarmCount(service.journalBehindChain())).toBe(1);
+    expect(service.journalAlarmCount(service.acknowledgementsAheadOfChain())).toBeNull();
   });
 
   it('its own journalled pending send is not "behind": the next send takes the next nonce', async () => {

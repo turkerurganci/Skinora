@@ -25,6 +25,10 @@ namespace Skinora.API.Monitoring;
 /// <c>reconciliation-run-too-long</c> warning (08 §11.8: over one hour). The
 /// first catches a round still running, the second one that ended between two
 /// scrapes of the alarm. A round covers every network, one after the other.
+/// T229 — <c>skinora_backend_reconciliation_schedule_gap_seconds</c>: the longest
+/// time the schedule leaves between two rounds, set by
+/// <see cref="ReconciliationJobRegistrar"/>. <c>reconciliation-overdue</c> compares
+/// the age of the last success with it: a round that never runs reports nothing.
 /// </summary>
 public sealed class PrometheusReconciliationRunObserver
     : IReconciliationRunObserver, IReconciliationRunHistory, ILastResultPublisher
@@ -51,9 +55,13 @@ public sealed class PrometheusReconciliationRunObserver
         "skinora_backend_reconciliation_run_started_timestamp_seconds",
         "Unix time the running ledger reconciliation round started (the oldest one when two overlap); 0 when none is running");
 
-    public static readonly Gauge LastRunDuration = Metrics.CreateGauge(
-        "skinora_backend_reconciliation_last_run_duration_seconds",
-        "How long the last ledger reconciliation round took, all networks together (0 until one ended since the backend started)");
+    public static readonly Gauge LastRunDuration = CreateLastRunDuration(Metrics.DefaultFactory);
+
+    /// <summary>
+    /// The longest time between two rounds of the schedule. Starts at the default
+    /// schedule's: a 0 would read every stored result as overdue.
+    /// </summary>
+    public static readonly Gauge ScheduleGap = CreateScheduleGap(Metrics.DefaultFactory);
 
     private readonly List<DateTimeOffset> _running = [];
 
@@ -67,6 +75,21 @@ public sealed class PrometheusReconciliationRunObserver
     {
         _clock = clock;
         _store = store;
+    }
+
+    /// <summary>T229 — no series until a round ended: a 0 at start would resolve an open <c>reconciliation-run-too-long</c>.</summary>
+    public static Gauge CreateLastRunDuration(IMetricFactory factory) => factory.CreateGauge(
+        "skinora_backend_reconciliation_last_run_duration_seconds",
+        "How long the last ledger reconciliation round took, all networks together (no series until one ended since the backend started)",
+        new GaugeConfiguration { SuppressInitialValue = true });
+
+    public static Gauge CreateScheduleGap(IMetricFactory factory)
+    {
+        var gauge = factory.CreateGauge(
+            "skinora_backend_reconciliation_schedule_gap_seconds",
+            "Longest time the schedule leaves between two ledger reconciliation rounds");
+        gauge.Set(ReconciliationJobRegistrar.LongestGap(ReconciliationJob.DefaultCron, DateTime.UtcNow).TotalSeconds);
+        return gauge;
     }
 
     public void Report(BlockchainNetwork network, bool succeeded)

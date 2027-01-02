@@ -192,6 +192,8 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
     /// <summary>
     /// When the platform went down, or the start of the phase if that is later: a
     /// phase entered between two attempts (T226) did not live through the outage.
+    /// Never later than <paramref name="now"/>: a phase entered after the pass read the
+    /// clock, but before it read the rows, lost nothing (T229).
     /// </summary>
     private static DateTime ClockStoodStillFrom(
         Transaction transaction, Dictionary<Guid, DateTime> approvedAt, DateTime wentDownAt, DateTime now)
@@ -206,7 +208,8 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
             TransactionStatus.PAYMENT_RECEIVED => transaction.PaymentReceivedAt,
             _ => null,
         };
-        return phaseStart is { } start && start > wentDownAt && start <= now ? start : wentDownAt;
+        if (phaseStart is not { } start || start <= wentDownAt) return wentDownAt;
+        return start < now ? start : now;
     }
 
     /// <summary>
@@ -244,7 +247,7 @@ public sealed class RestartRecoveryService : IRestartRecoveryService
         foreach (var transaction in stopped)
         {
             var from = ClockStoodStillFrom(transaction, approvedAt, wentDownAt, now);
-            if (from >= transaction.TimeoutFrozenAt) continue; // stored with the whole new phase
+            if (from >= now || from >= transaction.TimeoutFrozenAt) continue; // stored with the whole new phase
             transaction.TimeoutRemainingSeconds = TimeoutFreezeService.ComputeRemainingSeconds(
                 TimeoutFreezeService.GetActiveDeadline(transaction), from);
         }

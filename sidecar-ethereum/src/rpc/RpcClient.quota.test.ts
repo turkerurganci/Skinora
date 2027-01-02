@@ -213,8 +213,10 @@ describe('T180 — ethereum-quota-projection: 80 % of the monthly budget, over 2
   it('reads the two series this service exports and is a money alarm held one hour', async () => {
     const units = (await rpcComputeUnitsTotal.get()).name;
     const budget = (await rpcMonthlyComputeUnitBudget.get()).name;
-    expect(expression(uid)).toBe(
-      `max(sum by (provider) (increase(${units}[24h])) * 30 / max by (provider) (${budget})) or vector(0)`,
+    // T229 — when a value under the threshold counts: NotificationAlertingProvisioningTests.
+    const share = `max(sum by (provider) (increase(${units}[24h])) * 30 / max by (provider) (${budget}))`;
+    expect(expression(uid).startsWith(`${share} > 0.8 or (${share} or vector(0)) and on() (`)).toBe(
+      true,
     );
     expect(threshold(uid)).toBe(0.8);
     expect(ruleBlock(uid)).toMatch(/\n {8}for: 1h\n/);
@@ -248,9 +250,10 @@ describe('T180 — ethereum-quota-rejections: the first refusal of the primary p
   it('counts refusals of the provider the budget names, critical, at once', async () => {
     const refused = (await rpcQuotaRejectionsTotal.get()).name;
     const budget = (await rpcMonthlyComputeUnitBudget.get()).name;
-    expect(expression(uid)).toBe(
-      `max(sum by (provider) (increase(${refused}[1h])) and on (provider) ${budget}) or vector(0)`,
-    );
+    const refusals = `max(sum by (provider) (increase(${refused}[1h])) and on (provider) ${budget})`;
+    expect(
+      expression(uid).startsWith(`${refusals} > 0 or (${refusals} or vector(0)) and on() (`),
+    ).toBe(true);
     expect(threshold(uid)).toBe(0);
     expect(ruleBlock(uid)).toMatch(/\n {8}for: 0m\n/);
     expect(ruleBlock(uid)).toMatch(/severity: critical\n\s+category: money/);

@@ -8,12 +8,7 @@ import { EthereumRpcClient } from './rpc/RpcClient.js';
 import { createApp } from './api/routes.js';
 import { TxJournal } from './transfer/TxJournal.js';
 import { TransferVerifier } from './transfer/TransferVerifier.js';
-import { FEE_CAP_WAIT_REASONS, GAS_WAIT_REASONS } from './transfer/FeeWaitTracker.js';
-import {
-  rpcMonthlyComputeUnitBudget,
-  setTransferWaitSource,
-  transferWaitAlarmSeconds,
-} from './metrics.js';
+import { rpcMonthlyComputeUnitBudget, transferWaitAlarmSeconds } from './metrics.js';
 import { buildOutbound, buildServices } from './wiring.js';
 
 /**
@@ -140,23 +135,17 @@ function main(): void {
 
   // T152 sends (08 §3.7.6, §3.7.7) and T154's fee estimate, over ONE ETH
   // price service: the fee cap and the estimate use the same price.
-  const {
-    feeEstimator,
-    feeWaits,
-    transfers,
-    walletBalances,
-    fuelLedgerSeeded,
-    depositRefundPermits,
-  } = buildOutbound(config, {
-    rpc,
-    journal,
-    wallet,
-    finalizedHead: () => finality.status().snapshot?.number ?? null,
-    // The configured address prices a payout even before the key is mounted.
-    feeHotWalletAddress: keys.hotWalletAddress ?? config.hotWalletAddress,
-    // T153 — fuel the journal holds in a block is not foreign ETH.
-    fuelLedger: services.fuel,
-  });
+  const { feeEstimator, transfers, walletBalances, fuelLedgerSeeded, depositRefundPermits } =
+    buildOutbound(config, {
+      rpc,
+      journal,
+      wallet,
+      finalizedHead: () => finality.status().snapshot?.number ?? null,
+      // The configured address prices a payout even before the key is mounted.
+      feeHotWalletAddress: keys.hotWalletAddress ?? config.hotWalletAddress,
+      // T153 — fuel the journal holds in a block is not foreign ETH.
+      fuelLedger: services.fuel,
+    });
   logger.info(
     {
       fuelWalletAddress: keys.fuelWalletAddress,
@@ -175,14 +164,6 @@ function main(): void {
     );
   }
   transferWaitAlarmSeconds.set(config.transfers.waitAlarmSeconds);
-  setTransferWaitSource({
-    feeCapWaitSeconds: () => feeWaits.longestWaitSeconds(FEE_CAP_WAIT_REASONS),
-    unminedSeconds: () => transfers.oldestUnminedSeconds(),
-    gasWaitSeconds: () => feeWaits.longestWaitSeconds(GAS_WAIT_REASONS),
-    nonceConflicts: () => transfers.nonceConflictCount(),
-    journalBehindChain: () => transfers.journalBehindChain().length,
-    journalAckAheadOfChain: () => transfers.acknowledgementsAheadOfChain().length,
-  });
   let keeping = false;
   const keeper = setInterval(() => {
     if (keeping) return;

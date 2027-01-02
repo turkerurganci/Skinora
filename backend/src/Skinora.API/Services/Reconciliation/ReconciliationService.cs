@@ -181,6 +181,9 @@ public sealed class ReconciliationService : IReconciliationService
     /// <summary>T180 — how a failed balance chunk is read again (none unless the host registers a policy).</summary>
     public ReconciliationChunkRetryPolicy ChunkRetry { get; }
 
+    /// <summary>T229 — how long a service that is not open yet is waited for (not at all unless the host registers a policy).</summary>
+    public ReconciliationReadinessPolicy Readiness { get; }
+
     public ReconciliationService(
         AppDbContext db,
         IBlockchainServiceRegistry services,
@@ -191,7 +194,8 @@ public sealed class ReconciliationService : IReconciliationService
         IStablecoinContractRegistry contracts,
         TimeProvider clock,
         ILogger<ReconciliationService> logger,
-        ReconciliationChunkRetryPolicy? chunkRetry = null)
+        ReconciliationChunkRetryPolicy? chunkRetry = null,
+        ReconciliationReadinessPolicy? readiness = null)
     {
         _db = db;
         _services = services;
@@ -203,6 +207,7 @@ public sealed class ReconciliationService : IReconciliationService
         _clock = clock;
         _logger = logger;
         ChunkRetry = chunkRetry ?? ReconciliationChunkRetryPolicy.None;
+        Readiness = readiness ?? ReconciliationReadinessPolicy.None;
     }
 
     /// <remarks>
@@ -212,15 +217,39 @@ public sealed class ReconciliationService : IReconciliationService
     /// pass. With a single configured network the outcome is that pass's;
     /// with several, counts are summed and <c>BlockNumber</c> is null (block
     /// heights of different chains do not compare).
+    /// T229 — a network whose service is not open yet is left for later, so it
+    /// holds up no other network, and is tried again every
+    /// <see cref="ReconciliationReadinessPolicy.Interval"/>. Nothing is reported
+    /// meanwhile: the last stored result (T226) stands. After
+    /// <see cref="ReconciliationReadinessPolicy.MaxWait"/> a closed service fails
+    /// the network's round like any other error.
     /// </remarks>
     public async Task<ReconciliationOutcome> RunAsync(CancellationToken cancellationToken)
     {
         // T180 — how long the round takes (reconciliation-run-too-long alarm).
         using var run = _runObserver.BeginRun();
+        var startedAt = _clock.GetUtcNow();
         var outcomes = new List<ReconciliationOutcome>();
-        foreach (var network in _services.ConfiguredNetworks)
+        var waiting = _services.ConfiguredNetworks.ToList();
+        for (var first = true; waiting.Count > 0; first = false)
         {
-            outcomes.Add(await RunForNetworkAsync(network, cancellationToken));
+            if (!first) await Task.Delay(Readiness.Interval, _clock, cancellationToken);
+            var mayWait = _clock.GetUtcNow() - startedAt < Readiness.MaxWait;
+            var notReady = new List<BlockchainNetwork>();
+            foreach (var network in waiting)
+            {
+                if (await RunForNetworkAsync(network, mayWait, cancellationToken) is { } outcome)
+                    outcomes.Add(outcome);
+                else
+                    notReady.Add(network);
+            }
+            if (first && notReady.Count > 0)
+            {
+                _logger.LogInformation(
+                    "Reconciliation waits for the blockchain service of {Networks}: not open yet; trying every {Interval} for {MaxWait}.",
+                    string.Join(", ", notReady), Readiness.Interval, Readiness.MaxWait);
+            }
+            waiting = notReady;
         }
 
         return outcomes.Count switch
@@ -236,8 +265,9 @@ public sealed class ReconciliationService : IReconciliationService
         };
     }
 
-    private async Task<ReconciliationOutcome> RunForNetworkAsync(
-        BlockchainNetwork network, CancellationToken cancellationToken)
+    /// <returns>Null when the service is not open yet and <paramref name="mayWait"/>: nothing was read or reported.</returns>
+    private async Task<ReconciliationOutcome?> RunForNetworkAsync(
+        BlockchainNetwork network, bool mayWait, CancellationToken cancellationToken)
     {
         // Deployment configuration, not an admin-editable setting: the same
         // env var the signer pins its destinations to (05 §3.3, owner decision
@@ -270,12 +300,15 @@ public sealed class ReconciliationService : IReconciliationService
 
         await foreach (var chunk in ReadTargetsInChunksAsync(network, hotWallet, coldWallet, cancellationToken))
         {
+            // Only the round's first request may find the service "not open yet".
+            mayWait = mayWait && !anyTarget;
             anyTarget = true;
-            var snapshot = await ReadChunkAsync(network, chunk, cancellationToken);
+            var snapshot = await ReadChunkAsync(network, chunk, mayWait, cancellationToken);
             if (snapshot.Status != BlockchainSidecarStatus.Success || snapshot.Balances is null)
             {
                 // The balances client turns a cancelled request into "unavailable".
                 cancellationToken.ThrowIfCancellationRequested();
+                if (mayWait && snapshot.ServiceNotReady) return null;
 
                 // T158 (i) — not a mismatch, but the network's books went unchecked
                 // this round: the admin alarm (reconciliation-network-failed) sees it.
@@ -490,7 +523,7 @@ public sealed class ReconciliationService : IReconciliationService
     /// </para>
     /// </summary>
     private async Task<BlockchainSidecarBalancesResult> ReadChunkAsync(
-        BlockchainNetwork network, IReadOnlyList<ReadTarget> chunk, CancellationToken cancellationToken)
+        BlockchainNetwork network, IReadOnlyList<ReadTarget> chunk, bool mayWait, CancellationToken cancellationToken)
     {
         var addresses = chunk.Select(t => t.Address).ToList();
         var sidecar = _services.Sidecar(network);
@@ -501,6 +534,7 @@ public sealed class ReconciliationService : IReconciliationService
             {
                 return result;
             }
+            if (mayWait && result.ServiceNotReady) return result; // RunAsync tries the network again
             if (attempt >= ChunkRetry.MaxRetries)
             {
                 _logger.LogWarning(

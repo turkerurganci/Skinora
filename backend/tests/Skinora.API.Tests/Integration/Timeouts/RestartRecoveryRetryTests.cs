@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -142,6 +144,44 @@ public sealed class RestartRecoveryRetryTests : IntegrationTestBase
         Assert.Equal(now + window, TimeoutFreezeService.GetActiveDeadline(await ReadAsync(id)));
     }
 
+    /// <summary>
+    /// T229 — the pass has read the clock but not the rows yet: a phase entered in
+    /// that moment lost nothing, and its window must not grow by the whole outage.
+    /// </summary>
+    [Theory]
+    [InlineData(TransactionStatus.CREATED, false)]
+    [InlineData(TransactionStatus.ACCEPTED, false)]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED, false)]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED, false)]
+    [InlineData(TransactionStatus.ACCEPTED, true)]
+    public async Task APhaseEnteredWhileThePassIsStarting_KeepsItsOwnWindow(TransactionStatus status, bool frozen)
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        await StampHeartbeatAsync(clock.GetUtcNow().UtcDateTime - Outage);
+        var window = TimeSpan.FromHours(1);
+        var id = Guid.Empty;
+        var deadline = default(DateTime);
+
+        await RunPassAsync(clock, interceptor: new BeforeTheRowsAreRead(async () =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(5));
+            var enteredAt = clock.GetUtcNow().UtcDateTime;
+            deadline = enteredAt + window;
+            id = await AddAsync(status, deadline, t =>
+            {
+                if (status == TransactionStatus.ACCEPTED) t.AcceptedAt = enteredAt;
+                if (status == TransactionStatus.SELLER_CONFIRMED) t.SellerReadyConfirmedAt = enteredAt;
+                if (status == TransactionStatus.PAYMENT_RECEIVED) t.PaymentReceivedAt = enteredAt;
+            }, createdAt: status == TransactionStatus.CREATED ? enteredAt : null);
+            clock.Advance(TimeSpan.FromSeconds(5));
+            if (frozen) await FreezeAsync(id, clock);
+        }));
+
+        var row = await ReadAsync(id);
+        if (frozen) Assert.Equal((int)window.TotalSeconds - 5, row.TimeoutRemainingSeconds);
+        else Assert.Equal(deadline, TimeoutFreezeService.GetActiveDeadline(row));
+    }
+
     /// <summary>A clock stopped between the attempts stored what the outage had eaten: here nothing was left.</summary>
     [Theory]
     [InlineData(TimeoutFreezeReason.MAINTENANCE)]
@@ -261,9 +301,10 @@ public sealed class RestartRecoveryRetryTests : IntegrationTestBase
     private static TimeoutFreezeService NewFreeze(AppDbContext db, TimeProvider clock) =>
         new(db, Mock.Of<IBackgroundJobScheduler>(), Mock.Of<ITimeoutSchedulingService>(), clock);
 
-    private async Task<RestartRecoveryResult> RunPassAsync(TimeProvider clock, IAuditLogger? audit = null)
+    private async Task<RestartRecoveryResult> RunPassAsync(
+        TimeProvider clock, IAuditLogger? audit = null, IInterceptor? interceptor = null)
     {
-        await using var db = NewContext();
+        await using var db = NewContext(interceptor);
         var scheduler = new Mock<IBackgroundJobScheduler>();
         scheduler.Setup(s => s.Schedule(It.IsAny<System.Linq.Expressions.Expression<Action<ITimeoutExecutor>>>(), It.IsAny<TimeSpan>()))
             .Returns(() => Guid.NewGuid().ToString("N"));
@@ -281,8 +322,12 @@ public sealed class RestartRecoveryRetryTests : IntegrationTestBase
         return audit.Object;
     }
 
-    private AppDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString).Options);
+    private AppDbContext NewContext(IInterceptor? interceptor = null)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString);
+        if (interceptor is not null) options.AddInterceptors(interceptor);
+        return new AppDbContext(options.Options);
+    }
 
     private async Task<Transaction> ReadAsync(Guid id)
     {
@@ -350,6 +395,24 @@ public sealed class RestartRecoveryRetryTests : IntegrationTestBase
         SteamId = "7656" + Random.Shared.NextInt64(1_000_000_000_000L, 9_999_999_999_999L),
         SteamDisplayName = "User",
     };
+
+    /// <summary>Runs the step once, just before the pass reads its transactions.</summary>
+    private sealed class BeforeTheRowsAreRead(Func<Task> step) : DbCommandInterceptor
+    {
+        private Func<Task>? _step = step;
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM [Transactions]", StringComparison.Ordinal)
+                && Interlocked.Exchange(ref _step, null) is { } once)
+            {
+                await once();
+            }
+            return result;
+        }
+    }
 
     private sealed class Fault
     {

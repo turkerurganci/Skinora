@@ -1,6 +1,6 @@
 # T232 — Ödemeden sonra kalan süre uyarısı işi (⚠ PARA yolu)
 
-**Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** @@PR@@ · **Taban:** `feature/p2p-canli` (`aa9bfa7c`)
+**Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** @@PR@@ · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
 
 **Kusur (T231 doğrulaması, B1):** ödeme kabul edilince, alıcıyı uyaran iş zamanlayıcıda kalıyordu. Durum makinesi aşamadan çıkarken işin kimliğini boşaltıyor, silme ondan sonra geliyordu. Kalan iş satıcıya teslim uyarısını saatler önce gönderiyor ve "uyarıldı" damgasını basıyordu; zamanı gelen uyarı hiç gitmiyordu.
 
@@ -108,6 +108,6 @@ Silinen test yok.
 - Bu sürümden önce erken damgalanmış işlemler onarılmaz: satıra bakarak ayırt edilemez, o işlemlerde teslim uyarısı gitmez.
 - "Aynı sınıfın araması" bölümündeki iki backlog kusuru koddan okundu, koşulmadı.
 
-**Sürümler:** 05 v3.105, 09 v1.14; 05 v3.104, 07 v4.72 ve plan v1.50 #484'ün. 07'nin sözleşmesi değişmedi. Plan satırı yok: bu kolun T223 ve sonrası görevlerinin plan belgesinde satırı yok, kayıt durum tablosunda.
+**Sürümler:** 05 v3.105, 09 v1.14. 07'nin sözleşmesi değişmedi. Plan satırı yok: bu kolun T223 ve sonrası görevlerinin plan belgesinde satırı yok, kayıt durum tablosunda.
 
 **Dış varsayım:** yok. **Gerçek uç:** yok.

@@ -446,6 +446,8 @@ public static class TransactionsModule
         services.AddScoped<IReconciliationService, ReconciliationService>();
         // T180 (08 §11.8) — a failed balance chunk is read again before the round gives up.
         services.AddSingleton(ReconciliationChunkRetryPolicy.Production);
+        // T229 — a blockchain service that is not open yet is waited for (backend starts first).
+        services.AddSingleton(ReconciliationReadinessPolicy.Production);
         // T158 (i) — per-network round outcome for the reconciliation-network-failed alarm.
         services.AddSingleton<IReconciliationRunObserver, Skinora.API.Monitoring.PrometheusReconciliationRunObserver>();
         services.AddScoped<ReconciliationJob>();

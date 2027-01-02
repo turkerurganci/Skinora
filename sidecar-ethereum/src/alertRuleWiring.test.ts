@@ -22,6 +22,7 @@ import {
   reconciliationIntervalSeconds,
   reconciliationLastSuccess,
   reconciliationMismatchTotal,
+  setTransferWaitSource,
   transferWaitAlarmSeconds,
   transferWaitSeconds,
   usdtStatusOk,
@@ -310,7 +311,13 @@ describe('T151 alarms — wired to the series the service exports', () => {
   it('the stale alarm divides by the interval the service publishes', async () => {
     const block = ruleBlock('ethereum-reconciliation-stale');
     const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';
-    expect(expr).toContain(`max(${await name(reconciliationIntervalSeconds)})`);
+    const interval = `max(${await name(reconciliationIntervalSeconds)})`;
+    // T229 — no round since the start: the same limit counts from the start of the process.
+    const started = 'skinora_ethereum_process_start_time_seconds';
+    expect(client.register.getSingleMetric(started)).toBeDefined();
+    expect(expr).toBe(
+      `((time() - max(${await name(reconciliationLastSuccess)})) / ${interval}) or ((time() - max(${started})) / ${interval}) > 2.5`,
+    );
     expect(block).toMatch(/type: gt\s+params: \[2\.5\]/);
   });
 
@@ -326,8 +333,12 @@ describe('T153 — ethereum-wallet-eth-low reads the series the service exports'
     const block = ruleBlock('ethereum-wallet-eth-low');
     const balance = (await walletEthBalance.get()).name;
     const floor = (await walletEthFloor.get()).name;
-    expect(block).toContain(`min by (wallet) (${balance}) / min by (wallet) (${floor})`);
-    expect(block).toContain('or vector(1)');
+    // T229 — the floor is published at start, the balance once it is read: none yet is not "enough".
+    // Tur 2 bulgu 4 — the wallet read first does not resolve the other one's alarm: the last
+    // balance known before the start holds, for the wallets the service lists (the floor).
+    expect(block).toContain(
+      `expr: (min by (wallet) (last_over_time(${balance}[1d])) / min by (wallet) (${floor}))\n`,
+    );
     expect(block).toMatch(/type: lt\s+params: \[1\]/);
     expect(block).toMatch(/severity: warning/);
   });
@@ -372,6 +383,36 @@ describe('T158 — the new Ethereum alarms read the series the service exports',
     expect(block).toMatch(/type: gt\s+params: \[3\]/);
     expect(block).toMatch(/for: 15m/);
   });
+});
+
+/**
+ * T229 tur 1 bulgu 7 (⚠ PARA) — the two lists live in memory: a 0 after a restart
+ * resolved an open alarm before any account had been checked again.
+ */
+describe('T229 — the journal alarms are not healthy before the first check', () => {
+  it.each([
+    [journalBehindChain, 'ethereum-journal-behind-chain'],
+    [journalAckAheadOfChain, 'ethereum-journal-ack-ahead-of-chain'],
+  ] as const)(
+    '%#: no series until known, and the rule adds no healthy value',
+    async (gauge, uid) => {
+      let count: number | null = null;
+      setTransferWaitSource({
+        feeCapWaitSeconds: () => 0,
+        unminedSeconds: () => 0,
+        gasWaitSeconds: () => 0,
+        nonceConflicts: () => 0,
+        journalBehindChain: () => count,
+        journalAckAheadOfChain: () => count,
+      });
+      expect((await gauge.get()).values).toEqual([]);
+      count = 1;
+      expect((await gauge.get()).values[0].value).toBe(1);
+      count = 0;
+      expect((await gauge.get()).values[0].value).toBe(0);
+      expect(ruleBlock(uid)).toContain(`expr: max(${(await gauge.get()).name})\n`);
+    },
+  );
 });
 
 /**
@@ -443,7 +484,9 @@ describe('ethereum-deposit-refund-limit-refused (T172b) — wired to the series 
     const block = ruleBlock('ethereum-deposit-refund-limit-refused');
     const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';
     const { name } = await depositRefundLimitRefusalsTotal.get();
-    expect(expr).toBe(`sum(increase(${name}[1h])) or vector(0)`);
+    // T229 — a count under the threshold counts only on a readable window: NotificationAlertingProvisioningTests.
+    const count = `sum(increase(${name}[1h]))`;
+    expect(expr.startsWith(`${count} > 0 or (${count} or vector(0)) and on() (`)).toBe(true);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/for: 0m/);
     expect(block).toMatch(/severity: critical/);

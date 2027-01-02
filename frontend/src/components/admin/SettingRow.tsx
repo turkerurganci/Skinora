@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useToast } from "@/components/common";
 import { ApiError } from "@/lib/api/client";
-import { useUpdateSetting } from "@/lib/hooks/useUpdateSetting";
+import { isSettingConflict, useUpdateSetting } from "@/lib/hooks/useUpdateSetting";
 import { impactForCategory } from "@/lib/admin/settingsCatalog";
 import type { AdminSettingItem, AdminSettingValueType } from "@/lib/api/admin";
 import { ImpactBadge } from "./ImpactScopeInfoBox";
@@ -118,9 +118,11 @@ export function SettingRow({ setting }: SettingRowProps) {
   })();
 
   const errorMessage = update.isError
-    ? update.error instanceof ApiError && update.error.message
-      ? update.error.message
-      : t("saveError")
+    ? isSettingConflict(update.error)
+      ? t("changedConcurrently", { value: displayValue })
+      : update.error instanceof ApiError && update.error.message
+        ? update.error.message
+        : t("saveError")
     : null;
 
   // WP17 — localize the field label client-side. The backend setting key may
