@@ -140,7 +140,7 @@ public class TransactionCancellationServiceTests : IntegrationTestBase
         Assert.Equal(TransactionStatus.CANCELLED_SELLER, persisted.Status);
 
         // Hangfire jobs cancelled exactly once.
-        Assert.Equal(tx.Id, _timeouts.CancelledTransactions.Single());
+        Assert.Equal(["job-" + tx.Id.ToString("N")[..8]], _timeouts.DeletedJobs);
     }
 
     [Fact]
@@ -451,8 +451,7 @@ public class TransactionCancellationServiceTests : IntegrationTestBase
             CancellationToken.None);
 
         Assert.Equal(CancelTransactionStatus.Cancelled, outcome.Status);
-        Assert.Single(_timeouts.CancelledTransactions);
-        Assert.Equal(tx.Id, _timeouts.CancelledTransactions[0]);
+        Assert.Equal(["job-" + tx.Id.ToString("N")[..8]], _timeouts.DeletedJobs);
     }
 
     [Fact]
@@ -507,6 +506,7 @@ public class TransactionCancellationServiceTests : IntegrationTestBase
         Assert.Equal((TransactionStatus.ACCEPTED, _buyer.Id, null),
             (persisted.Status, persisted.BuyerId, persisted.CancelledAt));
         Assert.Empty(await Context.Set<TransactionHistory>().Where(h => h.TransactionId == tx.Id).ToListAsync());
+        Assert.Empty(_timeouts.DeletedJobs);
     }
 
     [Fact]
@@ -634,16 +634,19 @@ public class TransactionCancellationServiceTests : IntegrationTestBase
 
     private sealed class RecordingTimeoutScheduler : ITimeoutSchedulingService
     {
-        public List<Guid> CancelledTransactions { get; } = new();
+        public List<string> DeletedJobs { get; } = new();
 
         public Task<TimeoutJobIds> SchedulePaymentTimeoutAsync(Guid transactionId, CancellationToken cancellationToken)
             => Task.FromResult(new TimeoutJobIds("job-" + transactionId.ToString("N")[..8], null));
 
+        // T231 — the jobs go after the commit, in two steps; this one deletes them before it.
         public Task CancelTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
-        {
-            CancelledTransactions.Add(transactionId);
-            return Task.CompletedTask;
-        }
+            => throw new NotSupportedException("The cancellation path deletes the jobs after its commit (T231).");
+
+        public Task<string[]> DetachTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
+            => Task.FromResult<string[]>(["job-" + transactionId.ToString("N")[..8]]);
+
+        public void DeleteTimeoutJob(string jobId) => DeletedJobs.Add(jobId);
 
         public Task<TimeoutJobIds> ReschedulePaymentTimeoutAsync(
             Guid transactionId, TimeSpan remaining, DateTime newPaymentDeadlineUtc, CancellationToken cancellationToken)

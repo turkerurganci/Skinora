@@ -117,6 +117,12 @@ public sealed class AmountValidationServiceTests : IDisposable
             return Task.CompletedTask;
         }
 
+        // T231 — the two-step form belongs to the user's cancellation.
+        public Task<string[]> DetachTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public void DeleteTimeoutJob(string jobId) => throw new NotSupportedException();
+
         public Task<TimeoutJobIds> ReschedulePaymentTimeoutAsync(
             Guid transactionId, TimeSpan remaining, DateTime newPaymentDeadlineUtc, CancellationToken cancellationToken)
             => Task.FromResult(new TimeoutJobIds("p", "w"));

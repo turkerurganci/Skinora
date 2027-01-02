@@ -42,6 +42,49 @@ const LOCALES = { tr, en, es, zh };
 type Locale = keyof typeof LOCALES;
 type Role = "buyer" | "seller" | null;
 
+/**
+ * Written out, not read from the catalogue: a catalogue that says "refunded" where it
+ * should say "awaiting refund" must fail here.
+ */
+const EXPECTED = {
+  tr: {
+    buyer: "Size iade edildi",
+    seller: "Alıcıya iade edildi",
+    NOT_OPENED: "İade bekleniyor",
+    PENDING: "İade ediliyor",
+    FAILED: "İade inceleniyor",
+    UNKNOWN: "İptal edildi",
+    sellerCancelled: "Satıcı iptal etti",
+  },
+  en: {
+    buyer: "Refunded to you",
+    seller: "Refunded to buyer",
+    NOT_OPENED: "Awaiting refund",
+    PENDING: "Refund in progress",
+    FAILED: "Refund under review",
+    UNKNOWN: "Cancelled",
+    sellerCancelled: "Seller cancelled",
+  },
+  es: {
+    buyer: "Reembolsada a ti",
+    seller: "Reembolsada al comprador",
+    NOT_OPENED: "Reembolso pendiente",
+    PENDING: "Reembolso en curso",
+    FAILED: "Reembolso en revisión",
+    UNKNOWN: "Cancelada",
+    sellerCancelled: "El vendedor canceló",
+  },
+  zh: {
+    buyer: "已退款给你",
+    seller: "已退款给买家",
+    NOT_OPENED: "等待退款",
+    PENDING: "退款中",
+    FAILED: "退款审核中",
+    UNKNOWN: "已取消",
+    sellerCancelled: "卖家已取消",
+  },
+} as const satisfies Record<Locale, Record<string, string>>;
+
 afterEach(cleanup);
 
 function wrap(node: React.ReactNode, locale: Locale) {
@@ -98,28 +141,23 @@ function badgeOnPage(
 }
 
 describe.each(Object.keys(LOCALES) as Locale[])("REFUNDED badge on the page (%s)", (locale) => {
-  const messages = LOCALES[locale];
+  const expected = EXPECTED[locale];
 
   it.each(["buyer", "seller"] as const)("%s: follows cancelInfo.refundStatus", (role) => {
-    const done = messages.statusRole[role].REFUNDED;
-    expect(badgeOnPage(locale, role, "CONFIRMED")).toBe(done);
+    expect(badgeOnPage(locale, role, "CONFIRMED")).toBe(expected[role]);
     for (const state of ["NOT_OPENED", "PENDING", "FAILED"] as const) {
-      const text = badgeOnPage(locale, role, state);
-      expect(text).toBe(messages.statusRefund[state]);
-      expect(text).not.toBe(done);
+      expect(badgeOnPage(locale, role, state)).toBe(expected[state]);
     }
   });
 
   it("a signed-out viewer is not told where the refund stands, so nothing is claimed", () => {
-    const text = badgeOnPage(locale, null, undefined);
-    expect(text).toBe(messages.statusRefund.UNKNOWN);
-    expect(text).not.toBe(messages.status.REFUNDED);
+    expect(badgeOnPage(locale, null, undefined)).toBe(expected.UNKNOWN);
   });
 
   it("other cancellations and the lists keep their label", () => {
     const status = TransactionStatus.CANCELLED_SELLER;
-    expect(badgeOnPage(locale, "buyer", "PENDING", status)).toBe(messages.statusRole.buyer[status]);
+    expect(badgeOnPage(locale, "buyer", "PENDING", status)).toBe(expected.sellerCancelled);
     wrap(<StatusBadge status={TransactionStatus.REFUNDED} role="buyer" testId="row" />, locale);
-    expect(screen.getByTestId("row")).toHaveTextContent(messages.statusRole.buyer.REFUNDED);
+    expect(screen.getByTestId("row")).toHaveTextContent(expected.buyer);
   });
 });

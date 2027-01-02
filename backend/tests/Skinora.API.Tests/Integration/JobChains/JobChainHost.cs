@@ -324,6 +324,10 @@ public sealed class JobChainHost : IAsyncDisposable
             () => HistoryAsync(jobType));
     }
 
+    /// <summary>
+    /// Fails with <paramref name="failure"/> whatever happens to <paramref name="details"/>:
+    /// the database it reads may be the very thing that broke (T231).
+    /// </summary>
     public static async Task WaitUntilAsync(
         Func<Task<bool>> condition, TimeSpan timeout, string failure, Func<Task<string>>? details = null)
     {
@@ -331,8 +335,21 @@ public sealed class JobChainHost : IAsyncDisposable
         while (!await condition())
         {
             if (DateTime.UtcNow > until)
-                Assert.Fail(failure + $" within {timeout.TotalSeconds:0} s" + (details is null ? "" : await details()));
+                Assert.Fail(failure + $" within {timeout.TotalSeconds:0} s" + await ReadDetailsAsync(details));
             await Task.Delay(100);
+        }
+    }
+
+    private static async Task<string> ReadDetailsAsync(Func<Task<string>>? details)
+    {
+        if (details is null) return "";
+        try
+        {
+            return await details();
+        }
+        catch (Exception ex)
+        {
+            return $"\n  ayrıntı okunamadı: {ex.GetType().Name}: {ex.Message}";
         }
     }
 

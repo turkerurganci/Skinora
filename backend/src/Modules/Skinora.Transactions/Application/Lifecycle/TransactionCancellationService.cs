@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Exceptions;
@@ -16,11 +18,10 @@ using Skinora.Users.Domain.Entities;
 namespace Skinora.Transactions.Application.Lifecycle;
 
 /// <summary>
-/// T51 — 07 §7.7 implementation. All side effects (state transition,
-/// timeout-job cancellation, outbox events, reputation recompute,
-/// cooldown evaluation) land inside a single
-/// <see cref="DbContext.SaveChangesAsync"/> so the active state flip is
-/// atomic with the emitted events (09 §13.3).
+/// T51 — 07 §7.7 implementation. All database side effects (state transition,
+/// outbox events, reputation recompute, cooldown and non-delivery evaluation)
+/// commit in one database transaction, so the state flip is atomic with the
+/// emitted events (09 §13.3). The Hangfire jobs are deleted after that commit.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -55,6 +56,15 @@ namespace Skinora.Transactions.Application.Lifecycle;
 /// cooldown stamp because the cooldown evaluator's responsibility map skips
 /// non-responsible cancels.
 /// </para>
+/// <para>
+/// <b>Somebody else at the same moment (T231, 05 §12.5):</b> a cancellation that
+/// SQL Server ends as the deadlock victim runs again from the start
+/// (<see cref="DeadlockRetry"/>): the transaction is read again and every condition
+/// is checked again. It is only written if the status is still the one the caller
+/// cancelled; otherwise, as when the save itself meets a changed row, the answer is
+/// 409 <c>TRANSACTION_CHANGED_CONCURRENTLY</c>. When the retries run out the database
+/// error reaches the caller (500) and nothing is written.
+/// </para>
 /// </remarks>
 public sealed class TransactionCancellationService : ITransactionCancellationService
 {
@@ -69,6 +79,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
     private readonly INonDeliveryAbuseEvaluator _nonDelivery;
     private readonly IPostCancelMonitorStarter _postCancelMonitor;
     private readonly TimeProvider _clock;
+    private readonly ILogger<TransactionCancellationService> _logger;
 
     public TransactionCancellationService(
         AppDbContext db,
@@ -78,7 +89,8 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         IUserCancelCooldownEvaluator cooldown,
         INonDeliveryAbuseEvaluator nonDelivery,
         IPostCancelMonitorStarter postCancelMonitor,
-        TimeProvider clock)
+        TimeProvider clock,
+        ILogger<TransactionCancellationService>? logger = null)
     {
         _db = db;
         _outbox = outbox;
@@ -88,6 +100,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         _nonDelivery = nonDelivery;
         _postCancelMonitor = postCancelMonitor;
         _clock = clock;
+        _logger = logger ?? NullLogger<TransactionCancellationService>.Instance;
     }
 
     public async Task<CancelTransactionOutcome> CancelAsync(
@@ -98,18 +111,50 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // ---------- Stage 1: load transaction ----------
-        var transaction = await _db.Set<Transaction>()
-            .FirstOrDefaultAsync(t => t.Id == transactionId && !t.IsDeleted, cancellationToken);
-        if (transaction is null)
-            return Failure(CancelTransactionStatus.NotFound,
-                TransactionErrorCodes.TransactionNotFound,
-                "Transaction not found.");
+        // T231 (⚠ PARA) — the whole cancellation is one attempt: a deadlock victim is
+        // rolled back, forgotten and started again from the read, so nothing it staged
+        // (event, history row, refund request) is saved twice.
+        string[] endedJobs = [];
+        TransactionStatus? statusTheCallerCancelled = null;
+        var outcome = await DeadlockRetry.RunAsync(async ct =>
+        {
+            // ---------- Stage 1: load transaction ----------
+            var transaction = await _db.Set<Transaction>()
+                .FirstOrDefaultAsync(t => t.Id == transactionId && !t.IsDeleted, ct);
+            if (transaction is null)
+                return Failure(CancelTransactionStatus.NotFound,
+                    TransactionErrorCodes.TransactionNotFound,
+                    "Transaction not found.");
+
+            statusTheCallerCancelled ??= transaction.Status;
+            (var result, endedJobs) = await AttemptAsync(
+                transaction, statusTheCallerCancelled.Value, callerUserId, request, ct);
+            return result;
+        }, cancellationToken, beforeRetry: _db.ChangeTracker.Clear);
+
+        // ---------- Stage 8: the jobs of the cancelled payment window ----------
+        // T231 — only now: a cancellation that lost must leave them where they are.
+        foreach (var jobId in endedJobs)
+            DeleteJob(transactionId, jobId);
+
+        return outcome;
+    }
+
+    /// <summary>One attempt, up to its commit: everything it writes is saved together or not at all.</summary>
+    /// <returns>The answer, and the Hangfire jobs to delete once the cancellation is committed.</returns>
+    private async Task<(CancelTransactionOutcome Outcome, string[] EndedJobs)> AttemptAsync(
+        Transaction transaction,
+        TransactionStatus statusTheCallerCancelled,
+        Guid callerUserId,
+        CancelTransactionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var readVersion = transaction.RowVersion;
 
         // ---------- Stage 2: party guard ----------
         var role = ResolveRole(transaction, callerUserId);
         if (role is null)
-            return Failure(CancelTransactionStatus.NotAParty,
+            return Refused(CancelTransactionStatus.NotAParty,
                 TransactionErrorCodes.NotAParty,
                 "Caller is not a party to this transaction.");
 
@@ -123,14 +168,20 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == callerUserId, cancellationToken);
         if (caller is { IsSuspended: true })
-            return Failure(CancelTransactionStatus.AccountSuspended,
+            return Refused(CancelTransactionStatus.AccountSuspended,
                 TransactionErrorCodes.AccountSuspended,
                 "Your account is suspended; this action is not permitted (02 §14.0).");
+
+        // ---------- Stage 2b: still the transaction the caller cancelled? (T231) ----------
+        // Only a repeated attempt can find another status. The caller decided on what
+        // they saw: after a payment, a seller's cancel would cost the sanction too.
+        if (transaction.Status != statusTheCallerCancelled)
+            return Changed();
 
         // ---------- Stage 3: reason validation (≥10 chars trimmed) ----------
         var trimmedReason = (request.Reason ?? string.Empty).Trim();
         if (trimmedReason.Length < MinReasonLength)
-            return Failure(CancelTransactionStatus.ValidationFailed,
+            return Refused(CancelTransactionStatus.ValidationFailed,
                 TransactionErrorCodes.CancelReasonRequired,
                 $"reason must be at least {MinReasonLength} characters (07 §7.7).");
 
@@ -141,13 +192,13 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         // would make the seller's PAYMENT_RECEIVED branch in ResolveTrigger
         // unreachable and silently reinstate the pre-pivot rule.
         if (role.Value == CancelledByType.BUYER && IsPostPaymentState(transaction.Status))
-            return Failure(CancelTransactionStatus.PaymentAlreadySent,
+            return Refused(CancelTransactionStatus.PaymentAlreadySent,
                 TransactionErrorCodes.PaymentAlreadySent,
                 "Payment has already been sent; the buyer can no longer cancel the transaction (02 §7).");
 
         var trigger = ResolveTrigger(role.Value, transaction.Status);
         if (trigger is null)
-            return Failure(CancelTransactionStatus.InvalidStateTransition,
+            return Refused(CancelTransactionStatus.InvalidStateTransition,
                 TransactionErrorCodes.InvalidStateTransition,
                 $"Cannot cancel transaction in state {transaction.Status} as {role.Value} (05 §4.2).");
 
@@ -157,6 +208,11 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         // from the post-trigger entity.
         var previousStatus = transaction.Status;
 
+        // Let go of the pending Hangfire timeout / warning jobs; they are deleted after the
+        // commit (Stage 8). Before the trigger: leaving SELLER_CONFIRMED clears the warning
+        // job's id, and that job was never deleted (T231).
+        var endedJobs = await _timeouts.DetachTimeoutJobsAsync(transaction.Id, cancellationToken);
+
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);
         try
         {
@@ -164,7 +220,8 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         }
         catch (DomainException ex)
         {
-            return Failure(CancelTransactionStatus.InvalidStateTransition,
+            _db.ChangeTracker.Clear();
+            return Refused(CancelTransactionStatus.InvalidStateTransition,
                 ex.ErrorCode,
                 ex.Message);
         }
@@ -180,10 +237,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
             _db, transaction, previousStatus, trigger.Value,
             ActorType.USER, callerUserId, occurredAt);
 
-        // 6a. Cancel pending Hangfire timeout / warning jobs (idempotent).
-        await _timeouts.CancelTimeoutJobsAsync(transaction.Id, cancellationToken);
-
-        // 6b. No item-return event exists in the P2P model — the item never
+        // 6a. No item-return event exists in the P2P model — the item never
         // left the seller's inventory, so a cancellation only ever moves money
         // (02 §9). Payment refund, when the buyer had already paid:
         if (previousStatus == TransactionStatus.PAYMENT_RECEIVED
@@ -200,7 +254,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
                 cancellationToken);
         }
 
-        // 6c. Counter-party notification fan-out.
+        // 6b. Counter-party notification fan-out.
         await _outbox.PublishAsync(
             new TransactionCancelledEvent(
                 EventId: Guid.NewGuid(),
@@ -214,7 +268,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
                 OccurredAt: occurredAt),
             cancellationToken);
 
-        // 6d. T75 — stamp PaymentAddress for post-cancel monitoring + queue
+        // 6c. T75 — stamp PaymentAddress for post-cancel monitoring + queue
         // the sidecar start event. Idempotent on transactions without a
         // PaymentAddress (CREATED-cancel before allocation).
         await _postCancelMonitor.RequestStartAsync(transaction.Id, occurredAt, cancellationToken);
@@ -231,15 +285,18 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         {
             await _db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException ex) when (TransactionRowConflict.Is(ex))
+        catch (DbUpdateConcurrencyException)
         {
-            // T231 — the other side (an accept, a payment, a hold, the timeout) was
-            // first. Nothing is written and nothing is tried again.
+            // T231 — the other side (an accept, a payment, a hold, the timeout, the other
+            // party's cancel) was first. Nothing is written and nothing is tried again.
+            // The row that reports it may be the deposit address, which is saved before the
+            // transaction; what counts is whether the transaction itself moved. If it did
+            // not, the conflict has another cause and stays visible as an error.
             await dbTx.RollbackAsync(cancellationToken);
             _db.ChangeTracker.Clear();
-            return Failure(CancelTransactionStatus.InvalidStateTransition,
-                TransactionErrorCodes.TransactionChangedConcurrently,
-                "The transaction changed while it was being cancelled; reload the page.");
+            if (!await TransactionRowConflict.HasMovedAsync(_db, transaction.Id, readVersion, cancellationToken))
+                throw;
+            return Changed();
         }
 
         // 7a. Recompute denormalized reputation for both parties (when present).
@@ -266,7 +323,7 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
         await _db.SaveChangesAsync(cancellationToken);
         await dbTx.CommitAsync(cancellationToken);
 
-        return new CancelTransactionOutcome(
+        return (new CancelTransactionOutcome(
             CancelTransactionStatus.Cancelled,
             new CancelTransactionResponse(
                 Status: transaction.Status,
@@ -275,7 +332,25 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
                 // buyer (02 §7), so this is no longer always false.
                 PaymentRefunded: previousStatus == TransactionStatus.PAYMENT_RECEIVED),
             ErrorCode: null,
-            ErrorMessage: null);
+            ErrorMessage: null), endedJobs);
+    }
+
+    /// <summary>
+    /// The cancellation is committed, so a failure here must not turn it into an error.
+    /// A job that stays behind does nothing: it reads the status first (09 §13.3).
+    /// </summary>
+    private void DeleteJob(Guid transactionId, string jobId)
+    {
+        try
+        {
+            _timeouts.DeleteTimeoutJob(jobId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Transaction {TransactionId} is cancelled, but its job {JobId} could not be deleted; it will find the transaction cancelled and do nothing.",
+                transactionId, jobId);
+        }
     }
 
     private static CancelledByType? ResolveRole(Transaction transaction, Guid callerUserId)
@@ -328,4 +403,13 @@ public sealed class TransactionCancellationService : ITransactionCancellationSer
     private static CancelTransactionOutcome Failure(
         CancelTransactionStatus status, string errorCode, string message)
         => new(status, Body: null, ErrorCode: errorCode, ErrorMessage: message);
+
+    private static (CancelTransactionOutcome, string[]) Refused(
+        CancelTransactionStatus status, string errorCode, string message)
+        => (Failure(status, errorCode, message), []);
+
+    private static (CancelTransactionOutcome, string[]) Changed()
+        => Refused(CancelTransactionStatus.InvalidStateTransition,
+            TransactionErrorCodes.TransactionChangedConcurrently,
+            "The transaction changed while it was being cancelled; reload the page.");
 }

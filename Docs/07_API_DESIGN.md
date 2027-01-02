@@ -1705,7 +1705,7 @@ Bağlantı hiç geçersiz sayılmamış olsa da uç çalışır (alıcı bağlan
 | CREATED / ACCEPTED / SELLER_CONFIRMED | ✓ | ✓ |
 | PAYMENT_RECEIVED | ✓ — item göndermekten vazgeçer, para alıcıya iade edilir, itibar cezası uygulanır | ✗ `PAYMENT_ALREADY_SENT` |
 
-**Hatalar:** 422 `PAYMENT_ALREADY_SENT` *(yalnız alıcı için)*, 409 `INVALID_STATE_TRANSITION`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T231 — işlem okunduktan sonra değişti, ör. alıcı tam o anda kabul etti; iptal yazılmaz, istemci sayfayı yeniler ve kullanıcı yeniden karar verir. Önceden işlenmemiş 500'dü)*, 403 `NOT_A_PARTY`, 400 `VALIDATION_ERROR`
+**Hatalar:** 422 `PAYMENT_ALREADY_SENT` *(yalnız alıcı için)*, 409 `INVALID_STATE_TRANSITION`, 409 `TRANSACTION_CHANGED_CONCURRENTLY` *(T231 — işlem okunduktan sonra değişti, ör. alıcı tam o anda kabul etti, ödeme geldi ya da karşı taraf da iptal etti; iptal yazılmaz, istemci sayfayı yeniler ve kullanıcı yeniden karar verir. Veritabanı kilitlenmesinde iptal en çok iki kez baştan denenir ve aynı kural geçerlidir; denemeler tükenirse 500 döner ve hiçbir şey yazılmamıştır, 05 §12.5)*, 403 `NOT_A_PARTY`, 400 `VALIDATION_ERROR`
 
 ### 7.8 T8 — `POST /transactions/:id/disputes`
 

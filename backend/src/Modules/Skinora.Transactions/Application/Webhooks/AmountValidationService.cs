@@ -825,7 +825,7 @@ public sealed class AmountValidationService : IAmountValidationService
 
         // WP16 — payment arrived, so cancel the per-tx payment-timeout job armed
         // on the SELLER_CONFIRMED transition (06 §3.5). Mirrors the cancel-after-fire
-        // convention in TransactionCancellationService / AdminTransactionService:
+        // convention in AdminTransactionService:
         // the payment job (PaymentTimeoutJobId, untouched by the SELLER_CONFIRMED
         // OnExit) is deleted now; the warning job is already a self-guarding no-op
         // (WarningDispatcher rejects a non-SELLER_CONFIRMED state). Without this the
