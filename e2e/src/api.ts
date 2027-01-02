@@ -123,7 +123,7 @@ export function cancelTransaction(token: string, id: string, reason: string): Pr
 }
 
 /** Admin cancel — POST /admin/transactions/:id/cancel (07 §9.20). Requires the
- *  CANCEL_TRANSACTIONS permission, satisfied by a super_admin role claim. */
+ *  CANCEL_TRANSACTIONS permission, satisfied by the seeded super admin (T227). */
 export function adminCancelTransaction(
   token: string,
   id: string,
@@ -134,7 +134,7 @@ export function adminCancelTransaction(
 
 /** AD2 — GET /admin/flags (07 §9.2). Lists fraud flags for the admin review
  *  queue; the optional filters back the 03 §8.2 scope/status controls. Requires
- *  the VIEW_FLAGS permission, satisfied by a super_admin role claim. */
+ *  the VIEW_FLAGS permission, satisfied by the seeded super admin (T227). */
 export function listFlags(
   token: string,
   query?: {
@@ -174,7 +174,7 @@ export function rejectFlag(token: string, id: string, note?: string): Promise<Ap
  *  Freezes an active transaction in its current state: stamps IsOnHold=true +
  *  TimeoutFreezeReason=EMERGENCY_HOLD and captures the active-phase deadline
  *  remainder, so no automatic step advances. `reason` is required (>=10 chars).
- *  Requires the EMERGENCY_HOLD permission, satisfied by a super_admin claim. */
+ *  Requires the EMERGENCY_HOLD permission, satisfied by the seeded super admin (T227). */
 export function applyEmergencyHold(token: string, id: string, reason: string): Promise<ApiResult> {
   return call('POST', `/api/v1/admin/transactions/${id}/emergency-hold`, token, { reason });
 }
@@ -197,8 +197,8 @@ export function releaseEmergencyHold(
 
 // ---------------------------------------------------------------------------
 // Admin back-office surface (T113 — 03 §8 admin flows). Every endpoint below is
-// gated by an admin authorization policy that a super_admin role claim
-// satisfies (PermissionAuthorizationHandler bypass / AuthPolicies.AdminAccess);
+// gated by an admin authorization policy that a super admin satisfies: the
+// super_admin claim on the token AND the role in the database (ensureAdmin, T227);
 // a plain `user` token is rejected 403. T113 adds test coverage only — these
 // endpoints shipped wired in T63 (dashboard / tx list+detail), T39+T102
 // (settings), T39+T104 (roles) and T42+T106 (audit log).
@@ -336,7 +336,7 @@ export function getMonitoring(
 // ---------------------------------------------------------------------------
 // Platform maintenance / downtime control (T114 — 03 §11 downtime flows). The
 // freeze/resume endpoints are gated by MANAGE_SETTINGS, satisfied by a
-// super_admin role claim (PermissionAuthorizationHandler bypass); a plain
+// super admin (token claim + database role, ensureAdmin, T227); a plain
 // `user` token is rejected 403. The public banner read is anonymous. The
 // backend shipped wired in WP7 (07 §9.31 / §10.2); T114 adds test coverage only.
 // ---------------------------------------------------------------------------

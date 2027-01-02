@@ -67,7 +67,7 @@ test.afterAll(async () => {
 });
 
 /** super_admin token for the maintenance endpoints (MANAGE_SETTINGS via the
- *  PermissionAuthorizationHandler bypass). The admin must exist as a User row —
+ *  database role ensureAdmin seeds, T227). The admin must exist as a User row —
  *  the freeze/resume audit row carries ActorId under a NO ACTION FK. */
 function adminToken(): string {
   return mintAccessToken({

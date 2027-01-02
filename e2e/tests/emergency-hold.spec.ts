@@ -53,7 +53,7 @@ import * as api from '../src/api';
  * Levers: the harness backdates the active phase deadline to prove the held row
  * is skipped by the DeadlineScannerJob (05 §4.4), and brings the settlement
  * clock forward (DEPLOY_RUNBOOK §G.4 control 10a) for scenario 3. The
- * EMERGENCY_HOLD permission is satisfied by the admin's super_admin claim. All
+ * EMERGENCY_HOLD permission comes from the seeded super admin role (T227). All
  * hold reason/note text is fixed test data.
  */
 
