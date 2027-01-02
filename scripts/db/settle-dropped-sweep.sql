@@ -1,4 +1,4 @@
--- T229 - DEPLOY_RUNBOOK M.5 "Zincirde olmayan toplama". MONEY.
+-- T229 - DEPLOY_RUNBOOK V.1 "Zincirde olmayan toplama". MONEY.
 -- Closes ONE TRON sweep row that was broadcast (DETECTED) but never reached the
 -- chain. Sends nothing. Afterwards the waiting buyer refund leaves the deposit,
 -- or, when there is no refund, the sweep is sent again with the two-person
@@ -74,7 +74,7 @@ SET Status            = N'FAILED',
     TxHash            = NULL,
     DispatchStartedAt = NULL,
     NextAttemptAt     = NULL,
-    ErrorMessage      = LEFT(CONCAT(N'SWEEP_NEVER_ON_CHAIN: DEPLOY_RUNBOOK M.5, hash ', @seenTxHash), 500)
+    ErrorMessage      = LEFT(CONCAT(N'SWEEP_NEVER_ON_CHAIN: DEPLOY_RUNBOOK V.1, hash ', @seenTxHash), 500)
 WHERE Id = @rowId
   AND Status = N'DETECTED'
   AND TxHash = @seenTxHash;

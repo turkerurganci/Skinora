@@ -520,7 +520,7 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                 },
                 cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex)
         {
             // WP12 (T46) — OPEN_LINK first-comer race. Two concurrent accepts
             // both pass the CREATED state guard (Stage 2), both mutate the row
@@ -530,9 +530,7 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
             // zero rows → DbUpdateConcurrencyException. Surface it as the same
             // 409 ALREADY_ACCEPTED the sequential guard (Stage 2) returns, not
             // an unhandled 500. Re-read the persisted status with a fresh
-            // no-tracking query (the tracked entity is stale) and only swallow
-            // when the row really did reach ACCEPTED — any other state is
-            // unexpected and re-throws unchanged.
+            // no-tracking query (the tracked entity is stale).
             var persistedStatus = await _db.Set<Transaction>()
                 .AsNoTracking()
                 .Where(t => t.Id == transactionId)
@@ -542,7 +540,14 @@ public sealed class TransactionAcceptanceService : ITransactionAcceptanceService
                 return Failure(AcceptTransactionStatus.AlreadyAccepted,
                     TransactionErrorCodes.AlreadyAccepted,
                     "Transaction has already been accepted.");
-            throw;
+
+            // T231 — cancelled, held or timed out meanwhile: the other side won.
+            // A conflict on any other row is not this case and stays an error.
+            if (!TransactionRowConflict.Is(ex)) throw;
+            _db.ChangeTracker.Clear();
+            return Failure(AcceptTransactionStatus.InvalidStateTransition,
+                TransactionErrorCodes.TransactionChangedConcurrently,
+                "The transaction changed while it was being accepted; reload the page.");
         }
 
         if (!buyerMayTrade)

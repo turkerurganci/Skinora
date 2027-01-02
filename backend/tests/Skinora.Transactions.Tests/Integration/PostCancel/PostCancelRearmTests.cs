@@ -175,6 +175,16 @@ public class PostCancelRearmTests : IntegrationTestBase
         await ReopenRefusedAsync(closed.Id, open.Address);    // another address
         await ReopenRefusedAsync(closed.Id, null);
 
+        // T231 — closed, but its 30 days are not over: not the case the script is for.
+        var early = await SeedCancelledAsync(BlockchainNetwork.TRON, cancelledAgo: TimeSpan.FromDays(29));
+        await using (var ctx = CreateContext())
+        {
+            await ctx.Set<PaymentAddress>().Where(p => p.Id == early.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.MonitoringStatus, MonitoringStatus.STOPPED));
+        }
+        await ReopenRefusedAsync(early.Id, early.Address);
+        Assert.Equal(MonitoringStatus.STOPPED, (await ReloadAsync(early)).MonitoringStatus);
+
         // A sale that went through is closed for good; its deposit was swept.
         await using (var ctx = CreateContext())
         {

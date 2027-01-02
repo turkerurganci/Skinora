@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.12** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T226 (⚠ PARA): §13.4–§13.5 düzenli işlerin bekçisi, §13.6 süre dondurma ve çözme bugünkü kurala çevrildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.13** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-02 — T231: §13.7 düzenli iş örneği `IBackgroundJobScheduler` yolunu gösterir. 2027-01-01 — T226 (⚠ PARA): §13.4–§13.5 düzenli işlerin bekçisi, §13.6 süre dondurma ve çözme bugünkü kurala çevrildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1538,13 +1538,14 @@ transaction.PaymentDeadline = now.AddSeconds(transaction.TimeoutRemainingSeconds
 OutboxMessage ve ProcessedEvent infrastructure verileri retention-based silinir (06 §1.3):
 
 ```csharp
-// Recurring job — günlük
-RecurringJob.AddOrUpdate<IRetentionCleanupService>(
-    "retention-cleanup",
-    s => s.CleanupExpiredRecordsAsync(),
-    Cron.Daily,
-    new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+// Recurring job — günlük; scheduler: IBackgroundJobScheduler (DI)
+scheduler.AddOrUpdateRecurring<OutboxRetentionCleanupJob>(
+    OutboxRetentionCleanupJob.RecurringJobId,
+    job => job.Execute(),
+    OutboxCron);
 ```
+
+Düzenli iş yalnız `IBackgroundJobScheduler` üzerinden kaydedilir; o da DI'daki `IRecurringJobManager`'ı kullanır, kayıt `default` kuyruğuna ve UTC saate yazılır. Hangfire'ın statik `RecurringJob` sınıfı **kullanılmaz**: süreçte ilk açılan sunucunun deposuna bağlı kalır.
 
 | Entity | Retention | Koşul |
 |--------|-----------|-------|

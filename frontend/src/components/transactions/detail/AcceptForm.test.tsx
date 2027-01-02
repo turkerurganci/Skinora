@@ -254,6 +254,23 @@ describe("AcceptForm — network choice (T156)", () => {
     expect(screen.getByTestId("accept-refund-input")).toHaveValue("");
   });
 
+  it("says the transaction changed when the seller cancelled at the same moment (T231)", async () => {
+    const { ApiError } = await import("@/lib/api/client");
+    acceptTransaction.mockRejectedValue(
+      new ApiError(
+        { code: "TRANSACTION_CHANGED_CONCURRENTLY", message: "x", details: null },
+        "trace",
+        409,
+      ),
+    );
+    renderForm({ acceptedNetworks: ["TRON"] });
+    fireEvent.change(screen.getByTestId("accept-refund-input"), { target: { value: TRON_ADDR } });
+    fireEvent.click(screen.getByTestId("accept-submit"));
+    expect(
+      await screen.findByText("The transaction's status has changed. Refresh the page."),
+    ).toBeVisible();
+  });
+
   it("names the network in a NETWORK_UNAVAILABLE rejection", async () => {
     const { ApiError } = await import("@/lib/api/client");
     acceptTransaction.mockRejectedValue(

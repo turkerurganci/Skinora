@@ -28,9 +28,10 @@ public sealed record HeldAccount(Guid Id, bool IsDeactivated, bool IsSuspended)
 /// </para>
 /// <para>
 /// Lock order: <c>Users</c> before <c>Transactions</c>, and only the rows of the accounts
-/// that were asked for. An opening, an acceptance or a closing that loses a deadlock runs
-/// again (<see cref="DeadlockRetry"/>). A cancellation writes the listing first and then the
-/// reputation of its own parties; it does not run again.
+/// that were asked for. A cancellation is the exception: it writes the listing first and then
+/// the reputation of its own parties. Whichever of them loses a deadlock (an opening, an
+/// acceptance, a closing or a cancellation) runs again (<see cref="DeadlockRetry"/>); the
+/// cancellation then reads the listing and checks its conditions anew (T231).
 /// </para>
 /// </remarks>
 public static class AccountRowLock

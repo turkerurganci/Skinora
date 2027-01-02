@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using Skinora.Platform.Application.UserSuspension;
 using Skinora.Platform.Infrastructure.Persistence;
+using Skinora.Platform.Infrastructure.Reputation;
 using Skinora.Shared.Domain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
@@ -411,12 +413,59 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         await AssertWaitsAsync(accept);
         listingHeld.Open();
 
-        Assert.Equal(CancelTransactionStatus.Cancelled, await withdraw.WaitAsync(Limit));
-        // As before T227: the listing changed under the acceptance, and it is no longer there to accept.
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => accept.WaitAsync(Limit));
+        Assert.Equal(CancelTransactionStatus.Cancelled, (await withdraw.WaitAsync(Limit)).Status);
+        // The listing changed under the acceptance, and it is no longer there to accept: refused, not an error (T231).
+        Assert.Equal(nameof(AcceptTransactionStatus.InvalidStateTransition), await accept.WaitAsync(Limit));
         Assert.Equal(0, await ActiveAsync(Side.BuyerAccepts));
         await using var context = CreateContext();
         Assert.Equal(TransactionStatus.CANCELLED_SELLER, (await context.Set<Transaction>().AsNoTracking().SingleAsync()).Status);
+    }
+
+    /// <summary>
+    /// T231 (⚠ PARA) — the same meeting with the real non-delivery evaluator. It reads the
+    /// transaction's history, and where a plain read waits for locks that is the row the
+    /// acceptance has just written while it waits for the listing: a deadlock. The withdrawal is
+    /// the victim; it looks again, finds the listing accepted and says so instead of failing.
+    /// With row versions nobody waits for a read and the withdrawal wins, as above.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Withdrawal_That_Loses_A_Deadlock_To_The_Acceptance_Is_Told_It_Was_Accepted(bool snapshot)
+    {
+        await SetSnapshotReadsAsync(snapshot);
+        var listing = await SeedListingAsync(Side.BuyerAccepts);
+        var steam = new Gate();
+        var accept = TradeAsync(Side.BuyerAccepts, listing, atSteam: steam);
+        await steam.ReachedAsync(accept);
+
+        var listingHeld = new Gate();
+        var retries = new RetryCounter();
+        var withdraw = WithdrawAsync(listing!.Value, listingHeld, retries);
+        await listingHeld.ReachedAsync(withdraw);
+        steam.Open();
+        await AssertWaitsAsync(accept);
+        listingHeld.Open();
+
+        var withdrawn = await withdraw.WaitAsync(Limit);
+        var accepted = await accept.WaitAsync(Limit);
+        await using var context = CreateContext();
+        var left = await context.Set<Transaction>().AsNoTracking().SingleAsync();
+        var history = Assert.Single(await context.Set<TransactionHistory>().AsNoTracking().ToListAsync());
+        Assert.Equal(left.Status, history.NewStatus);
+        if (snapshot)
+        {
+            Assert.Equal((0, CancelTransactionStatus.Cancelled), (retries.Count, withdrawn.Status));
+            Assert.Equal(nameof(AcceptTransactionStatus.InvalidStateTransition), accepted);
+            Assert.Equal(TransactionStatus.CANCELLED_SELLER, left.Status);
+            return;
+        }
+
+        Assert.Equal((1, "TRANSACTION_CHANGED_CONCURRENTLY"), (retries.Count, withdrawn.ErrorCode));
+        Assert.Equal(CancelTransactionStatus.InvalidStateTransition, withdrawn.Status);
+        Assert.Equal("done", accepted);
+        Assert.Equal((TransactionStatus.ACCEPTED, _buyer.Id, null), (left.Status, left.BuyerId, left.CancelledAt));
+        Assert.Null((await context.Set<User>().AsNoTracking().SingleAsync(u => u.Id == _seller.Id)).SuccessfulTransactionRate);
     }
 
     /// <summary>
@@ -454,10 +503,20 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
     }
 
     /// <summary>The seller's own cancel, stopped after the listing is written and before the reputation is.</summary>
-    private Task<CancelTransactionStatus> WithdrawAsync(Guid listing, Gate listingHeld)
+    /// <param name="listing">The listing.</param>
+    /// <param name="listingHeld">Where it stops.</param>
+    /// <param name="sanctioned">Given: the non-delivery evaluator is the real one, and the new beginnings are counted here.</param>
+    private Task<CancelTransactionOutcome> WithdrawAsync(Guid listing, Gate listingHeld, RetryCounter? sanctioned = null)
         => Task.Run(async () =>
         {
-            await using var context = CreateContext();
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString);
+            if (sanctioned is not null) options.AddInterceptors(sanctioned);
+            await using var context = new AppDbContext(options.Options);
+            var nonDelivery = sanctioned is null
+                ? Mock.Of<INonDeliveryAbuseEvaluator>()
+                : new NonDeliveryAbuseEvaluator(
+                    context, new NonDeliveryAbuseThresholdsProvider(context), Flags(), Mock.Of<ITransactionFraudFlagWriter>(),
+                    Mock.Of<IUserSuspensionWriter>(), _clock, NullLogger<NonDeliveryAbuseEvaluator>.Instance);
             var reputation = new Mock<IReputationAggregator>();
             reputation.Setup(r => r.RecomputeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
                 .Returns(async (Guid user, CancellationToken ct) =>
@@ -467,12 +526,11 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
                     await context.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY LOW", ct);
                     return await new ReputationAggregator(context).RecomputeAsync(user, ct);
                 });
-            var cancelled = await new TransactionCancellationService(
+            return await new TransactionCancellationService(
                 context, new RecordingOutbox(), Mock.Of<ITimeoutSchedulingService>(), reputation.Object,
-                Mock.Of<IUserCancelCooldownEvaluator>(), Mock.Of<INonDeliveryAbuseEvaluator>(),
+                Mock.Of<IUserCancelCooldownEvaluator>(), nonDelivery,
                 new NoOpPostCancelMonitorStarter(), _clock)
                 .CancelAsync(_seller.Id, listing, new CancelTransactionRequest("Fiyatı değiştireceğim"), CancellationToken.None);
-            return cancelled.Status;
         });
 
     // ------------------------ the two sides ------------------------
@@ -693,6 +751,37 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         {
             await gate.PassAsync();
             return result;
+        }
+    }
+
+    /// <summary>
+    /// How often a cancellation began again: a query outside a database transaction after one
+    /// was started. Only a deadlock victim does that.
+    /// </summary>
+    private sealed class RetryCounter : DbCommandInterceptor, IDbTransactionInterceptor
+    {
+        private bool _due;
+
+        public int Count { get; private set; }
+
+        public ValueTask<DbTransaction> TransactionStartedAsync(
+            DbConnection connection, TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)
+        {
+            _due = true;
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (_due && command.Transaction is null)
+            {
+                _due = false;
+                Count++;
+            }
+
+            return ValueTask.FromResult(result);
         }
     }
 

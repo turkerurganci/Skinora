@@ -5,7 +5,8 @@
 ## Güncelleme geçmişi
 
 **Önceki güncelleme:** 2027-01-01 — T228 (⚠ PARA): envanter okuyucusunun dar ve gevşek hâlleri, okunamayan satıcı uyarısı, eksik liste iletisi ve T227 doğrulama notları; doğrulaması bekliyor.
-**Önceki güncelleme:** 2027-01-01 — T229: işletme ayarları ve metinler (madde 2 ve 3 T226'yı bekliyor); doğrulaması bekliyor.
+
+**Önceki güncelleme:** 2027-01-01 — T229: log silme, ayar açıklaması, hukuk metinleri (kapalı), destek adresi, dar hâl yordamları, iade metni; yapım bitti, bağımsız doğrulama bekliyor ([`T229_REPORT.md`](TASK_REPORTS/T229_REPORT.md)). 2027-01-01 — T226 (⚠ PARA): sessiz duruşlar toparlanır ya da alarm çalar; doğrulama tur 1'in beş bulgusu düzeltildi, yeniden doğrulama bekliyor ([`T226_REPORT.md`](TASK_REPORTS/T226_REPORT.md)).
 
 **Önceki güncelleme:** 2027-01-01 — T227 (⚠ PARA ⚠ GÜVENLİK): iade bildirimi, kapanan hesap, yönetici yetkisi, ülke engelinde yönetici istisnası; doğrulaması bekliyor.
 

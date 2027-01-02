@@ -604,12 +604,10 @@ public class AuthSteamEndpointTests : IClassFixture<AuthSteamEndpointTests.Facto
                 services.AddDbContext<AppDbContext>(options =>
                     options.UseSqlite(_connection));
 
-                // --- Hangfire scrub (keeps JobStorage.Current intact for
-                // sibling test classes that DO need Hangfire — we skip the
-                // InMemory re-registration HangfireBypassFactory performs
-                // precisely to avoid the ObjectDisposedException that
-                // otherwise spreads to HangfireTests when this factory is
-                // torn down before theirs is built) ---
+                // --- Hangfire scrub (nothing here runs a job: the scheduler
+                // below is a no-op, so the InMemory storage
+                // HangfireBypassFactory registers is not needed; no test
+                // host writes Hangfire's statics, see ParallelHostsTests) ---
                 var hangfireDescriptors = services
                     .Where(d =>
                         (d.ServiceType.Namespace?.StartsWith("Hangfire", StringComparison.Ordinal) ?? false) ||

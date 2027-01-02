@@ -1161,7 +1161,7 @@
           "body": "Bu Sözleşme'yi güncelleyebiliriz. Güncel metin bu sayfada yayımlanır ve sayfanın başındaki tarih değişir. Esaslı bir değişiklikte bir sonraki oturumunuzda yeni metni kabul etmeniz istenir. Değişiklikler yayımlandıktan sonra başlatılan işlemlere uygulanır; açık bir işlem, başladığı andaki koşullarla tamamlanır."
         },
         "governingLaw": {
-          "heading": "Uygulanacak hukuk ve yetkili mahkeme",
+          "heading": "{operatorMode, select, unnamed {Uygulanacak hukuk} other {Uygulanacak hukuk ve yetkili mahkeme}}",
           "body": "Bu Sözleşme'ye Türkiye Cumhuriyeti hukuku uygulanır.{operatorMode, select, unnamed {} other { Sözleşmeden doğan uyuşmazlıklarda {courtVenue} mahkemeleri ve icra daireleri yetkilidir.}} Tüketici olarak hareket eden kullanıcıların, tüketici mevzuatında belirlenen parasal sınırlar içinde tüketici hakem heyetlerine, bu sınırları aşan uyuşmazlıklarda tüketici mahkemelerine başvurma hakkı saklıdır.\n\nBir uyuşmazlığı mahkemeye taşımadan önce destek adresimize ({supportEmail}) iletmenizi rica ederiz; çoğu sorun işlem kayıtları üzerinden hızla çözülür."
         },
         "contact": {
@@ -1867,6 +1867,7 @@
         "WALLET_COOLDOWN_ACTIVE": "İade adresiniz yakın zamanda değiştirildi. Bekleme süresinin bitmesini bekleyin.",
         "STEAM_ID_MISMATCH": "Bu işlem başka bir Steam hesabı için oluşturulmuş.",
         "ALREADY_ACCEPTED": "Bu işlem zaten kabul edildi.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "İşlemin durumu değişti. Sayfayı yenileyin.",
         "INVALID_STATE_TRANSITION": "Bu işlem artık kabul edilemez.",
         "BUYER_NOT_FOUND": "Hesabınız alıcı olarak eşleşmedi. Lütfen destek ekibiyle iletişime geçin.",
         "VALIDATION_ERROR": "Gönderilen veri geçersiz. Lütfen adresi kontrol edin.",
@@ -2029,6 +2030,7 @@
       "cancelErrors": {
         "generic": "İşlem iptal edilemedi. Lütfen tekrar deneyin.",
         "PAYMENT_ALREADY_SENT": "Ödeme gönderildiği için bu işlem artık iptal edilemez.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "İşlemin durumu değişti. Sayfayı yenileyin.",
         "INVALID_STATE_TRANSITION": "Bu işlem artık iptal edilemez.",
         "NOT_A_PARTY": "Bu işlemin tarafı değilsiniz.",
         "VALIDATION_ERROR": "İptal sebebi geçersiz. Lütfen daha açıklayıcı yazın."
@@ -2934,6 +2936,12 @@
     "toDashboard": "Panele Dön",
     "toHome": "Ana Sayfaya Dön",
     "toSupport": "Destek"
+  },
+  "statusRefund": {
+    "NOT_OPENED": "İade bekleniyor",
+    "PENDING": "İade ediliyor",
+    "FAILED": "İade inceleniyor",
+    "UNKNOWN": "İptal edildi"
   },
   "statusRole": {
     "seller": {

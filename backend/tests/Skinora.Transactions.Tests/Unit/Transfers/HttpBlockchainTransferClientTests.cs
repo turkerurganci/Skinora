@@ -301,6 +301,7 @@ public class HttpBlockchainTransferClientTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var served = Task.CompletedTask;
         if (answer is null)
         {
@@ -314,10 +315,11 @@ public class HttpBlockchainTransferClientTests
                 // The whole request has arrived before the peer misbehaves.
                 var buffer = new byte[8192];
                 Assert.True(await peer.GetStream().ReadAsync(buffer) > 0);
+                arrived.SetResult();
                 await answer(peer);
             });
         }
-        using var http = new HttpClient(new SocketsHttpHandler())
+        using var http = new HttpClient(new LimitAfterArrivalHandler(arrived.Task))
         {
             BaseAddress = new Uri($"http://127.0.0.1:{port}/"),
             Timeout = TimeSpan.FromSeconds(timeoutSeconds),
@@ -328,6 +330,24 @@ public class HttpBlockchainTransferClientTests
         var result = await sut.BroadcastAsync(AnyPayout, CancellationToken.None);
         await served;
         return result;
+    }
+
+    /// <summary>
+    /// T231 — the client's own time limit takes effect only once the peer has the
+    /// request (or sending has already failed). On a busy machine the limit used to
+    /// run out before the request was written, which is another case than the one tested.
+    /// </summary>
+    private sealed class LimitAfterArrivalHandler(Task arrived) : DelegatingHandler(new SocketsHttpHandler())
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken clientLimit)
+        {
+            using var limit = new CancellationTokenSource();
+            var sending = base.SendAsync(request, limit.Token);
+            await Task.WhenAny(arrived, sending).WaitAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
+            await using var _ = clientLimit.Register(limit.Cancel);
+            return await sending;
+        }
     }
 
     [Fact]
@@ -362,7 +382,7 @@ public class HttpBlockchainTransferClientTests
                         await peer.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Len"u8.ToArray());
                         break;
                     case LostAnswer.TimedOut:
-                        await Task.Delay(TimeSpan.FromSeconds(3));
+                        await UntilTheClientHangsUpAsync(peer);
                         break;
                 }
             },
@@ -372,6 +392,21 @@ public class HttpBlockchainTransferClientTests
         Assert.Equal(HttpBlockchainTransferClient.TransportFailureCode, result.ErrorCode);
         Assert.False(result.ServiceNotReached);
         Assert.False(SingleAttemptSends.ProvesNothingWasSigned(result));
+        if (how == LostAnswer.TimedOut) Assert.Contains("HttpClient.Timeout", result.ErrorMessage);
+    }
+
+    /// <summary>The peer says nothing at all; only the client's time limit ends the call.</summary>
+    private static async Task UntilTheClientHangsUpAsync(TcpClient peer)
+    {
+        try
+        {
+            var rest = new byte[8192];
+            while (await peer.GetStream().ReadAsync(rest) > 0) { }
+        }
+        catch (IOException)
+        {
+            // Closed with a reset instead of a goodbye.
+        }
     }
 
     [Fact]
