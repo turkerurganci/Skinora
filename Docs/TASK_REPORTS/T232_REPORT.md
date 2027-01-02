@@ -1,6 +1,6 @@
 # T232 — Ödemeden sonra kalan süre uyarısı işi (⚠ PARA yolu)
 
-**Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** @@PR@@ · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
+**Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** #489 · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
 
 **Kusur (T231 doğrulaması, B1):** ödeme kabul edilince, alıcıyı uyaran iş zamanlayıcıda kalıyordu. Durum makinesi aşamadan çıkarken işin kimliğini boşaltıyor, silme ondan sonra geliyordu. Kalan iş satıcıya teslim uyarısını saatler önce gönderiyor ve "uyarıldı" damgasını basıyordu; zamanı gelen uyarı hiç gitmiyordu.
 
@@ -81,6 +81,8 @@ Kopya ağaçta, her biri tek başına; yalnız ilgili testler koşuldu.
 | `dotnet format` | temiz |
 
 Hepsi yerelde. Öteki entegrasyon sınıfları CI'a bırakıldı.
+
+**#484 alındıktan sonra yeniden koşulanlar:** birim testlerin tamamı 3772 / 3772; API'de yeni testler, ödeme sonucu, iptal yarışı, donma ve yeniden başlatma 189 / 189; işlem tarafında uyarı, tarama, zamanlayıcı, dondurma, yönetici işlemi ve tutar sınıfları 178 / 178; `FraudFlagServiceTests` 18 / 18; iki ön yüz testi 51 / 51; `dotnet format` ve tip denetimi temiz. Yukarıdaki tablo ve bozmalar birleşmeden öncedir.
 
 ### Değişen davranışa bakan testler
 
