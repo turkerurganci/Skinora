@@ -1,6 +1,6 @@
 # T225 — Kesinti bitince durmuş süreler her durumda yeniden yürür (⚠ PARA)
 
-**Durum:** yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T225-donuk-sureler` · **Taban:** `feature/p2p-canli` (`cc51cde9`) · **Backlog:** `RestartDuringSteamOutageLeavesClocksStopped`
+**Durum:** ✓ Tamamlandı (#474; bağımsız doğrulama tur 1 ✓ PASS) · **Tarih:** 2027-01-01 · **Dal:** `task/T225-donuk-sureler` · **Taban:** `feature/p2p-canli` (`cc51cde9`) · **Backlog:** `RestartDuringSteamOutageLeavesClocksStopped`
 
 ## Sorun
 
