@@ -412,8 +412,8 @@ public sealed class AccountClosingRaceTests : IntegrationTestBase
         listingHeld.Open();
 
         Assert.Equal(CancelTransactionStatus.Cancelled, await withdraw.WaitAsync(Limit));
-        // As before T227: the listing changed under the acceptance, and it is no longer there to accept.
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => accept.WaitAsync(Limit));
+        // The listing changed under the acceptance, and it is no longer there to accept: refused, not an error (T231).
+        Assert.Equal(nameof(AcceptTransactionStatus.InvalidStateTransition), await accept.WaitAsync(Limit));
         Assert.Equal(0, await ActiveAsync(Side.BuyerAccepts));
         await using var context = CreateContext();
         Assert.Equal(TransactionStatus.CANCELLED_SELLER, (await context.Set<Transaction>().AsNoTracking().SingleAsync()).Status);
