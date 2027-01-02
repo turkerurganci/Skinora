@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Skinora.API.BackgroundJobs.Chains;
 using Skinora.API.Tests.Integration.NetworkDimension;
 using Skinora.Shared.Tests.Integration;
@@ -286,6 +287,65 @@ public sealed class RecurringJobRescueTests : IntegrationTestBase
         Assert.Equal((1, 0), (pass.Late, pass.Queued));
         Assert.Empty(await host.JobIdsAsync(typeof(CountedJob), "Enqueued"));
         Assert.Equal(warnings, log.Lines.Count(l => l.Contains(RecurringJobRescuer.KeeperLock(Name), StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// T229 tur 1 bulgu 5 — a pass every ten seconds logged the same held lock about
+    /// 8,600 times a day. It is logged at once, then once an hour; another job's lock,
+    /// and one that was released and is held again, are logged at once again.
+    /// </summary>
+    [Fact]
+    public async Task AKeeperLockThatStaysHeld_IsLoggedOnce_ThenHourly_AndAtOnceWhenItIsHeldAgain()
+    {
+        const string other = "t229-other";
+        await using var host = NewHost();
+        Register(host, Daily);
+        Register(host, Daily, other);
+        await host.MakeLateAsync(Name, TimeSpan.FromMinutes(5));
+        var log = new WarningLog();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var rescuer = new RecurringJobRescuer(
+            host.Storage, Options.Create(new JobChainKeeperOptions { RecurringJobGraceSeconds = 0 }), clock, log);
+        int Lines(string job) => log.Lines.Count(l => l.Contains(RecurringJobRescuer.KeeperLock(job), StringComparison.Ordinal));
+        void Passes(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                rescuer.Run();
+                clock.Advance(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        var deadSession = await host.HoldLockAsync("HangFire:" + RecurringJobRescuer.KeeperLock(Name));
+        Passes(4);
+        Assert.Equal(1, Lines(Name));
+
+        // A second lock is news of its own and does not repeat the first.
+        await host.MakeLateAsync(other, TimeSpan.FromMinutes(5));
+        await using var otherSession = await host.HoldLockAsync("HangFire:" + RecurringJobRescuer.KeeperLock(other));
+        Passes(3);
+        Assert.Equal((1, 1), (Lines(Name), Lines(other)));
+
+        clock.Advance(RecurringJobRescuer.HeldLockReminder - TimeSpan.FromMinutes(2));
+        Passes(1);
+        Assert.Equal((1, 1), (Lines(Name), Lines(other)));
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Passes(3);
+        Assert.Equal((2, 2), (Lines(Name), Lines(other)));
+
+        // Released: the job is queued. Late and held again: said at once.
+        await deadSession.DisposeAsync();
+        Assert.Equal(1, rescuer.Run().Queued);
+        foreach (var id in await host.JobIdsAsync(typeof(CountedJob), "Enqueued")) host.Client.Delete(id);
+        await host.MakeLateAsync(Name, TimeSpan.FromMinutes(5));
+        await using var nextSession = await host.HoldLockAsync("HangFire:" + RecurringJobRescuer.KeeperLock(Name));
+        Passes(2);
+        Assert.Equal((3, 2), (Lines(Name), Lines(other)));
+
+        // Another turn waits behind the lock: it changed hands between two passes.
+        await host.MakeLateAsync(Name, TimeSpan.FromMinutes(20));
+        Passes(2);
+        Assert.Equal((4, 2), (Lines(Name), Lines(other)));
     }
 
     /// <summary>

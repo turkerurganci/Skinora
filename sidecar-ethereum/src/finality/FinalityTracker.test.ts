@@ -110,4 +110,24 @@ describe('FinalityTracker metrics — the finality-lag signal', () => {
     clock.now += 120_000;
     expect(await metric('skinora_ethereum_finalized_block_age_seconds')).toBe(720);
   });
+
+  it('T229: after a restart the age has no series until a block is read or the threshold has passed', async () => {
+    const clock = { now: T0 };
+    let fail = true;
+    const t = tracker(async () => {
+      if (fail) throw new Error('down');
+      return head(clock, 600);
+    }, clock);
+
+    // A 0 here would resolve an alarm that was open before the restart.
+    await t.pollOnce();
+    clock.now += STALL_S * 1000;
+    expect(await metric('skinora_ethereum_finalized_block_age_seconds')).toBeUndefined();
+    clock.now += 1000;
+    expect(await metric('skinora_ethereum_finalized_block_age_seconds')).toBe(STALL_S + 1);
+    expect(t.status().ageSeconds).toBeNull(); // what /health says is unchanged
+    fail = false;
+    await t.pollOnce();
+    expect(await metric('skinora_ethereum_finalized_block_age_seconds')).toBe(600);
+  });
 });

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Time.Testing;
+using Prometheus;
 using Skinora.API.Monitoring;
 
 namespace Skinora.API.Tests.Unit.Monitoring;
@@ -79,9 +80,28 @@ public sealed class ReconciliationRunDurationTests
         var started = PrometheusReconciliationRunObserver.RunStarted.Name;
         var duration = PrometheusReconciliationRunObserver.LastRunDuration.Name;
         Assert.Contains(
-            $"expr: (max(time() - ({started} > 0)) > max({duration})) or max({duration}) or vector(0) and on() (min_over_time(up{{job=\"skinora-backend\"}}[3m]) == 1)\n",
+            $"expr: (max(time() - ({started} > 0)) > max({duration})) or max({duration})\n",
             RuleBlock());
         Assert.Matches(@"severity: warning\s+category: money", RuleBlock());
+    }
+
+    /// <summary>T229 — a restart forgets the last round: no series (the alarm keeps its state), not "0 seconds" (resolved).</summary>
+    [Fact]
+    public async Task No_Duration_Is_Published_Before_A_Round_Ended()
+    {
+        var registry = Metrics.NewCustomRegistry();
+        var gauge = PrometheusReconciliationRunObserver.CreateLastRunDuration(Metrics.WithCustomRegistry(registry));
+        Assert.DoesNotContain($"\n{gauge.Name} ", await ExportAsync(registry));
+
+        gauge.Set(60);
+        Assert.Contains($"\n{gauge.Name} 60", await ExportAsync(registry));
+    }
+
+    private static async Task<string> ExportAsync(CollectorRegistry registry)
+    {
+        using var stream = new MemoryStream();
+        await registry.CollectAndExportAsTextAsync(stream);
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 
     private static double Threshold() =>

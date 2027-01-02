@@ -63,14 +63,16 @@ export class FinalityTracker {
   private timer?: NodeJS.Timeout;
   private polling = false;
   private readonly now: () => number;
+  private readonly startedAt: number;
 
   constructor(private readonly deps: FinalityTrackerDeps) {
     this.now = deps.now ?? (() => Date.now());
+    this.startedAt = this.now();
     finalizedStallThresholdSeconds.set(deps.stallThresholdSeconds);
     // The age gauge is computed at scrape time from the block's own timestamp:
     // a service that can no longer read the head shows a growing age, not the
     // last value it managed to write.
-    setFinalizedAgeSource(() => this.ageSeconds());
+    setFinalizedAgeSource(() => this.publishedAgeSeconds());
   }
 
   start(): void {
@@ -119,6 +121,18 @@ export class FinalityTracker {
   ageSeconds(): number | null {
     if (!this.snapshotValue) return null;
     return Math.max(0, Math.floor(this.now() / 1000) - this.snapshotValue.timestamp);
+  }
+
+  /**
+   * The age the alarm reads. Until the first read it is not known (null: an open
+   * alarm stays as it is); once that has lasted longer than the stall threshold,
+   * the time since the start counts, so a head that is never read is heard.
+   */
+  publishedAgeSeconds(): number | null {
+    const age = this.ageSeconds();
+    if (age !== null) return age;
+    const sinceStart = Math.floor((this.now() - this.startedAt) / 1000);
+    return sinceStart > this.deps.stallThresholdSeconds ? sinceStart : null;
   }
 
   status(): FinalityStatus {

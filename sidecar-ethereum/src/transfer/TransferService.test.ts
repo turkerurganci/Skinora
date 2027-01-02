@@ -1435,9 +1435,11 @@ describe('journal behind chain — signing stops (bulgu 5, yönetici kararı)', 
   it('a foreign transaction only in the mempool (pending) stops signing too; once it is gone the account is clear again', async () => {
     chain.foreignPending(HOT.address);
     const { service } = build();
+    expect(service.hasCheckedJournal()).toBe(false); // T229 — the empty list says nothing yet
     await expect(service.payout(payout())).rejects.toMatchObject({
       code: 'JOURNAL_BEHIND_CHAIN',
     });
+    expect(service.hasCheckedJournal()).toBe(true);
     expect(chain.sent).toHaveLength(0);
     expect(service.journalBehindChain()).toHaveLength(1);
 

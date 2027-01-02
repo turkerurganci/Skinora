@@ -180,8 +180,10 @@ function main(): void {
     unminedSeconds: () => transfers.oldestUnminedSeconds(),
     gasWaitSeconds: () => feeWaits.longestWaitSeconds(GAS_WAIT_REASONS),
     nonceConflicts: () => transfers.nonceConflictCount(),
-    journalBehindChain: () => transfers.journalBehindChain().length,
-    journalAckAheadOfChain: () => transfers.acknowledgementsAheadOfChain().length,
+    journalBehindChain: () =>
+      transfers.hasCheckedJournal() ? transfers.journalBehindChain().length : null,
+    journalAckAheadOfChain: () =>
+      transfers.hasCheckedJournal() ? transfers.acknowledgementsAheadOfChain().length : null,
   });
   let keeping = false;
   const keeper = setInterval(() => {

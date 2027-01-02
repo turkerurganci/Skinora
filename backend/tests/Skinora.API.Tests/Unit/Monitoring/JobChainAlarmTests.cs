@@ -219,15 +219,15 @@ public sealed class JobChainAlarmTests : IDisposable
 
     [Theory]
     [InlineData("job-chain-stopped", "1m",
-        "max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0)")]
+        "max by (chain) (time() - skinora_backend_job_chain_last_run_timestamp_seconds) or vector(0) and on() (")]
     [InlineData("outbox-not-draining", "1m",
-        "max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0)")]
+        "max(time() - (skinora_backend_outbox_oldest_pending_timestamp_seconds > 0)) or vector(0) and on() (")]
     [InlineData("job-scheduler-stalled", "5m",
-        "max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) or vector(0)")]
+        "max by (scheduler) (max_over_time(skinora_backend_job_scheduler_stalled[2m])) > 0 or (")]
     [InlineData("recurring-job-closed", "0s",
-        "(time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12)")]
+        "(time() - max by (recurring_job) (skinora_backend_recurring_job_closed_last_seconds)) or vector(1e12) and on() (")]
     [InlineData("restart-recovery-pending", "5m",
-        "max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0)")]
+        "max(last_over_time(skinora_backend_restart_recovery_pending[10m])) or vector(0) and on() (")]
     public void Rule_ReadsThePublishedSeries_AsACriticalMoneyAlarm(string uid, string pending, string expression)
     {
         string[] published =
@@ -240,8 +240,8 @@ public sealed class JobChainAlarmTests : IDisposable
         ];
         Assert.Contains(published, name => expression.Contains(name, StringComparison.Ordinal));
         var block = RuleBlock(uid);
-        // T229 — the healthy value counts only while the backend answers.
-        Assert.Contains($"expr: {expression} and on() (min_over_time(up{{job=\"skinora-backend\"}}[3m]) == 1)\n", block);
+        // T229 — when the healthy value counts: NotificationAlertingProvisioningTests.
+        Assert.Contains($"expr: {expression}", block);
         Assert.Contains($"\n        for: {pending}\n", block);
         Assert.Matches(@"severity: critical\s+category: money", block);
     }

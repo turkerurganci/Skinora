@@ -61,7 +61,7 @@ export class SolidBlockTracker {
     this.now = deps.now ?? (() => Date.now());
     this.startedAt = this.now();
     solidBlockStallThresholdSeconds.set(deps.stallThresholdSeconds);
-    setSolidBlockAgeSource(() => this.ageSeconds());
+    setSolidBlockAgeSource(() => this.publishedAgeSeconds());
   }
 
   start(): void {
@@ -103,6 +103,16 @@ export class SolidBlockTracker {
 
   snapshot(): SolidBlockSnapshot | null {
     return this.snapshotValue;
+  }
+
+  /**
+   * The age the alarm reads: null (not known) until the first read, unless that
+   * has already lasted longer than the stall threshold — an open alarm stays as
+   * it is over a restart, and a block that is never read is heard.
+   */
+  publishedAgeSeconds(): number | null {
+    const age = this.ageSeconds();
+    return this.snapshotValue || age > this.deps.stallThresholdSeconds ? age : null;
   }
 
   /** Seconds since the last solid block was produced; since start-up while none was read. */

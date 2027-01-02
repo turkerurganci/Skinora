@@ -177,7 +177,7 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-02 (**T229 — yalancı alarmlar (⚠ PARA), v3.101:** §9.3 "İzleme verisi gelmiyorsa": veri gelmeyen servisin para kuralı son durumunda kalır, açık alarm "çözüldü" olmaz; yeni `monitoring-data-missing`. §3.3: açılıştaki mutabakat turu henüz açılmamış servisi en çok 10 dakika bekler, aynı anda tek tur koşar. §4.4: telafi saati okuduktan sonra aşamaya giren işleme kesinti eklenmez.)
+2027-01-02 (**T229 — yalancı alarmlar (⚠ PARA), v3.101:** §9.3 "İzleme verisi gelmiyorsa": veri gelmeyen servisin para kuralı son durumunda kalır, açık alarm "çözüldü" olmaz; yeni `monitoring-data-missing`. Doğrulama tur 1: kesintide küçülen pencereli değer ve Prometheus dönünce tek örnek de "düzeldi" sayılmaz; yeniden başlayan servis bilmediği değeri yayımlamaz; yeni `reconciliation-overdue`. §3.3: açılıştaki mutabakat turu henüz açılmamış servisi en çok 10 dakika bekler, aynı anda tek tur koşar. §4.4: telafi saati okuduktan sonra aşamaya giren işleme kesinti eklenmez.)
 
 2027-01-01 (**T226 — sessiz duruşlar (⚠ PARA), v3.100:** §4.4 "Çözme kararının tek yeri": yönetici yolunda son yoklaması hatalı bileşen de sürüyor sayılır, çakışan kapatma bir kez yinelenir. §9.2 üç yeni ölçüm. §4.4 "Restart sonrası recovery": hata veren telafi yinelenir, `restart-recovery-pending`. §9.3 düzenli işlerin bekçisi, `recurring-job-closed`, ilk olayda ve yeniden başlatmada alarm, TRON cüzdan uyuşmazlığı, oturum girişinin süre sınırı. **Doğrulama tur 1:** §4.4: telafi beklerken bekletme kaldırılamaz ve bakım kapatılamaz; telafi beklerken onaylanan ilan yalnız onaydan sonrasını geri alır; açılıştan beri yoklanmamış bileşen "sürüyor" sayılır; yinelenen bakım değişikliği, başka yönetici ayarı değiştirdiyse hata verir.)
 
@@ -668,7 +668,7 @@
 
 ## DEPLOY_RUNBOOK.md
 
-2027-01-02 (**T229 (⚠ PARA):** §P.4 `monitoring-data-missing` alarmında yapılacaklar; §J.1 ve §J.2 veri yokken kuralın durumu ve açılışta mutabakatın beklemesi; §R.3 bekçinin kendi kilidi.)
+2027-01-02 (**T229 (⚠ PARA):** §P.4 `monitoring-data-missing` alarmında yapılacaklar; §J.1 ve §J.2 veri yokken kuralın durumu ve açılışta mutabakatın beklemesi; §R.3 bekçinin kendi kilidi. Doğrulama tur 1: §J.2 ve §P.4 `reconciliation-overdue`; §P.4 açık alarmın kapanma gecikmesi, sınırlar, Ethereum servisinin "… Çalışmıyor" kuralı olmadığı; §R.3 mutabakatın kilidi ve seyreltilen bekçi uyarısı.)
 
 2027-01-01 (**T226 (⚠ PARA):** §C.3 TRON cüzdan uyuşmazlığı alarmında yapılacaklar; §J ve §P.4 yeniden başlatmada silinmeyen alarmlar, iki yeni tablo kaydı; §Q.4 giriş süresi; §R.1 ve §R.3 düzenli işler ve bekleyen süre telafisi. Doğrulama tur 1: telafi beklerken bekletme kaldırma ve bakım kapatma reddedilir.)
 

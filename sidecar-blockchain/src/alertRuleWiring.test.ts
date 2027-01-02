@@ -61,7 +61,8 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
     const block = ruleBlock('tron-solid-block-stalled');
     const age = (await solidBlockAgeSeconds.get()).name;
     const threshold = (await solidBlockStallThresholdSeconds.get()).name;
-    expect(block).toContain(`(max(${age}) / max(${threshold})) or vector(0)`);
+    // T229 — no healthy value of its own: no series means "not read yet".
+    expect(block).toContain(`expr: (max(${age}) / max(${threshold}))\n`);
     expect(block).toMatch(/type: gt\s+params: \[1\]/);
     expect(block).toMatch(/severity: critical\n\s+category: money/);
   });
@@ -69,7 +70,7 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
   it('tron-energy-delegation-stranded reads the stranded counter', async () => {
     const block = ruleBlock('tron-energy-delegation-stranded');
     const name = (await energyDelegationStrandedTotal.get()).name;
-    expect(block).toContain(`sum(increase(${name}[6h])) or vector(0)`);
+    expect(block).toContain(`(sum(increase(${name}[6h])) or vector(0))`);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/category: money/);
   });
@@ -77,7 +78,7 @@ describe('T170 — TRON per-network alerts wired to the series the service expor
   it('tron-incoming-transfer-held reads the held-transfer counter', async () => {
     const block = ruleBlock('tron-incoming-transfer-held');
     const name = (await transfersHeldTotal.get()).name;
-    expect(block).toContain(`sum(increase(${name}[2h])) or vector(0)`);
+    expect(block).toContain(`(sum(increase(${name}[2h])) or vector(0))`);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/category: money/);
   });
@@ -195,10 +196,9 @@ describe('tron-deposit-refund-limit-refused (T172b) — wired to the series the 
     const block = ruleBlock('tron-deposit-refund-limit-refused');
     const expr = /^\s+expr: (.+)$/m.exec(block)?.[1] ?? '';
     const { name } = await depositRefundLimitRefusalsTotal.get();
-    // T229 — the 0 counts only while the service answers.
-    expect(expr).toBe(
-      `sum(increase(${name}[1h])) or vector(0) and on() (min_over_time(up{job="skinora-blockchain-sidecar"}[3m]) == 1)`,
-    );
+    // T229 — a count under the threshold counts only on a readable window: NotificationAlertingProvisioningTests.
+    const count = `sum(increase(${name}[1h]))`;
+    expect(expr.startsWith(`${count} > 0 or (${count} or vector(0)) and on() (`)).toBe(true);
     expect(block).toMatch(/type: gt\s+params: \[0\]/);
     expect(block).toMatch(/for: 0m/);
     expect(block).toMatch(/severity: critical/);

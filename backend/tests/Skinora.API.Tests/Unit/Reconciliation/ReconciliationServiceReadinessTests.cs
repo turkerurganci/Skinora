@@ -9,6 +9,7 @@ using Skinora.API.Tests.Common;
 using Skinora.Platform.Application.Wallets;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Realtime.Application;
+using Skinora.Shared.Blockchain;
 using Skinora.Shared.Enums;
 using Skinora.Shared.Events;
 using Skinora.Shared.Interfaces;
@@ -16,6 +17,7 @@ using Skinora.Shared.Persistence;
 using Skinora.Transactions.Application.Networks;
 using Skinora.Transactions.Application.PaymentAddresses;
 using Skinora.Transactions.Application.Reconciliation;
+using Skinora.Transactions.Domain.Entities;
 
 namespace Skinora.API.Tests.Unit.Reconciliation;
 
@@ -190,6 +192,49 @@ public sealed class ReconciliationServiceReadinessTests : IDisposable
         Assert.False(report.Succeeded);
         // Two minutes closed, then the chunk's two retries 30 s apart.
         Assert.Equal(TimeSpan.FromMinutes(3), report.After);
+    }
+
+    /// <summary>
+    /// 05 §3.3 — only the round's first request may find the service "not open yet".
+    /// One that goes away after it has answered is an error: waiting would start the
+    /// round over and read every address again.
+    /// </summary>
+    [Fact]
+    public async Task A_Service_That_Goes_Away_In_The_Middle_Of_A_Round_Is_Not_Waited_For()
+    {
+        // Ten deposits fill the first request, the wallet makes the second.
+        await SeedDepositsAsync(BlockchainNetworkPolicy.For(BlockchainNetwork.TRON).BalanceSnapshotChunkSize!.Value);
+        ScriptedConnection service = null!;
+        service = Serve(
+            BlockchainNetwork.TRON, _ => service.Calls == 1 ? Balances(BlockchainNetwork.TRON, "0") : Refused());
+
+        await RunAsync();
+
+        var report = Assert.Single(_reports);
+        Assert.Equal((BlockchainNetwork.TRON, false), (report.Network, report.Succeeded));
+        Assert.Equal(4, service.Calls); // the first request, then the second with its two retries 30 s apart
+        Assert.Equal(TimeSpan.FromMinutes(1), report.After);
+    }
+
+    private async Task SeedDepositsAsync(int count)
+    {
+        // Only the addresses matter here, not the transactions they belong to.
+        await _db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
+        for (var i = 0; i < count; i++)
+        {
+            _db.Add(new PaymentAddress
+            {
+                Id = Guid.NewGuid(),
+                TransactionId = Guid.NewGuid(),
+                Network = BlockchainNetwork.TRON,
+                Address = $"TXdepositFakeFakeFakeFakeFakeFa{i:000}",
+                HdWalletIndex = i,
+                ExpectedAmount = 10m,
+                ExpectedToken = StablecoinType.USDT,
+                MonitoringStatus = MonitoringStatus.ACTIVE,
+            });
+        }
+        await _db.SaveChangesAsync();
     }
 
     [Fact]

@@ -30,6 +30,12 @@ function getOrCreateGauge(config: client.GaugeConfiguration<string>): client.Gau
   return existing ?? new client.Gauge<string>(config);
 }
 
+/** Not known = no series; remove(), not reset(): an unlabelled gauge's reset() publishes 0, which an alert reads as healthy. */
+function setOrRemove(gauge: client.Gauge<string>, value: number | null): void {
+  if (value === null) gauge.remove();
+  else gauge.set(value);
+}
+
 if (!(globalThis as unknown as GlobalFlag)[REGISTRY_FLAG]) {
   client.collectDefaultMetrics({ prefix: 'skinora_ethereum_' });
   (globalThis as unknown as GlobalFlag)[REGISTRY_FLAG] = true;
@@ -101,13 +107,15 @@ type AgeHolder = { [AGE_SOURCE]?: () => number | null };
  * signal (08 §3.7.8: normal 12.8–18.8 min, alarm past the stall threshold).
  * Computed at scrape time from the block's own timestamp, so a service that
  * can no longer read the head shows a growing age rather than a frozen one.
+ * T229 (⚠ PARA) — no series while the age is not known: a 0 after a restart
+ * would resolve an open `ethereum-finalized-stalled` alarm.
  */
 export const finalizedBlockAgeSeconds = getOrCreateGauge({
   name: 'skinora_ethereum_finalized_block_age_seconds',
   help: 'Seconds since the timestamp of the last finalized Ethereum block read',
   collect() {
     const age = (globalThis as unknown as AgeHolder)[AGE_SOURCE]?.();
-    if (age !== null && age !== undefined) this.set(age);
+    setOrRemove(this, age ?? null);
   },
 });
 
@@ -147,10 +155,10 @@ export interface TransferWaitSource {
   unminedSeconds: () => number;
   gasWaitSeconds: () => number;
   nonceConflicts: () => number;
-  /** Accounts whose chain nonce is ahead of the journal — signing stopped for them. */
-  journalBehindChain: () => number;
-  /** Accounts whose configured acknowledgement is above the chain nonce — ignored. */
-  journalAckAheadOfChain: () => number;
+  /** Accounts whose chain nonce is ahead of the journal — signing stopped for them. Null until one was checked. */
+  journalBehindChain: () => number | null;
+  /** Accounts whose configured acknowledgement is above the chain nonce — ignored. Null until one was checked. */
+  journalAckAheadOfChain: () => number | null;
 }
 type TransferHolder = { [TRANSFER_SOURCE]?: TransferWaitSource };
 
@@ -207,14 +215,15 @@ export const nonceConflicts = getOrCreateGauge({
  * Accounts for which the last pre-signing check found the chain's nonce
  * (pending included) ahead of what the journal knows — the service signs
  * nothing new for them (08 §3.7.6 "Günlük zincirin gerisinde", T152
- * düzeltme turu 2). Alert `ethereum-journal-behind-chain`.
+ * düzeltme turu 2). Alert `ethereum-journal-behind-chain`. T229 — the list is
+ * kept in memory only: no series until the first check after a start.
  */
 export const journalBehindChain = getOrCreateGauge({
   name: 'skinora_ethereum_journal_behind_chain',
   help: 'Ethereum send accounts whose chain nonce is ahead of the transaction journal (signing stopped)',
   collect() {
     const source = (globalThis as unknown as TransferHolder)[TRANSFER_SOURCE];
-    if (source) this.set(source.journalBehindChain());
+    setOrRemove(this, source?.journalBehindChain() ?? null);
   },
 });
 
@@ -229,7 +238,7 @@ export const journalAckAheadOfChain = getOrCreateGauge({
   help: 'Ethereum send accounts whose journal acknowledgement is above the chain nonce (ignored)',
   collect() {
     const source = (globalThis as unknown as TransferHolder)[TRANSFER_SOURCE];
-    if (source) this.set(source.journalAckAheadOfChain());
+    setOrRemove(this, source?.journalAckAheadOfChain() ?? null);
   },
 });
 
@@ -437,7 +446,12 @@ export const reconciliationSkippedTotal = getOrCreateCounter({
   labelNames: ['reason'] as const,
 });
 
-/** Unix seconds of the last completed full reconciliation round (process start until the first; interim rounds do not count). */
+/**
+ * Unix seconds of the last completed full reconciliation round (interim rounds
+ * do not count). T229 — no series until the first: the process start in its
+ * place resolved an open `ethereum-reconciliation-stale` at every restart; the
+ * rule counts from `skinora_ethereum_process_start_time_seconds` itself.
+ */
 export const reconciliationLastSuccess = getOrCreateGauge({
   name: 'skinora_ethereum_reconciliation_last_success_timestamp_seconds',
   help: 'Unix time of the last completed Ethereum balance reconciliation',

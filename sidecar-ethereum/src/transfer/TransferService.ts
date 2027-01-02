@@ -493,6 +493,8 @@ export class TransferService {
   private readonly idLocks = new KeyedMutex();
   private readonly behind = new Map<string, JournalBehind>();
   private readonly ackAhead = new Map<string, AcknowledgementAhead>();
+  /** Whether an account's nonce was compared with the journal since the start; the two maps say nothing before. */
+  private journalChecked = false;
   private readonly now: () => number;
   /** Canonical fuel wallet address (from its key), or null. */
   private readonly fuelAddress: string | null;
@@ -1063,6 +1065,11 @@ export class TransferService {
     return [...this.behind.values()];
   }
 
+  /** False until the first pre-signing check since the start: an empty list means nothing before it. */
+  hasCheckedJournal(): boolean {
+    return this.journalChecked;
+  }
+
   /** Accounts whose configured acknowledgement is above the chain nonce — ignored (yönetici kararı (a)). */
   acknowledgementsAheadOfChain(): AcknowledgementAhead[] {
     return [...this.ackAhead.values()];
@@ -1508,6 +1515,7 @@ export class TransferService {
   private async nextNonce(from: string, block: bigint): Promise<number> {
     const latestCount = await this.deps.rpc.getTransactionCount(from, block);
     const pendingCount = await this.deps.rpc.getPendingTransactionCount(from);
+    this.journalChecked = true;
     const journalNext = this.deps.journal
       .bySender(from)
       .reduce((next, r) => (r.nonce + 1 > next ? r.nonce + 1 : next), 0);
