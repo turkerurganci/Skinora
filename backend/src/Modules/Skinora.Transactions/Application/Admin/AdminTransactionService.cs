@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Skinora.Platform.Application.Audit;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Domain;
@@ -66,6 +68,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
     private readonly IPaidTransactionCompleter? _paidTransactions;
     private readonly ITimeoutFreezeSourceReader? _freezeSources;
     private readonly RestartRecoveryGate? _recovery;
+    private readonly ILogger<AdminTransactionService> _logger;
 
     public AdminTransactionService(
         AppDbContext db,
@@ -78,8 +81,10 @@ public sealed class AdminTransactionService : IAdminTransactionService
         IPaymentOutcomeProcessor? paymentOutcomes = null,
         IPaidTransactionCompleter? paidTransactions = null,
         ITimeoutFreezeSourceReader? freezeSources = null,
-        RestartRecoveryGate? recovery = null)
+        RestartRecoveryGate? recovery = null,
+        ILogger<AdminTransactionService>? logger = null)
     {
+        _logger = logger ?? NullLogger<AdminTransactionService>.Instance;
         _recovery = recovery;
         _freezeSources = freezeSources;
         _paymentOutcomes = paymentOutcomes;
@@ -145,6 +150,11 @@ public sealed class AdminTransactionService : IAdminTransactionService
             && await CanRefundAcceptedPaymentAsync(transaction, cancellationToken);
         var refundedBefore = await RefundedPaymentIdsAsync(transaction.Id, cancellationToken);
 
+        // T232 — let go of the pending timeout / warning jobs; they are deleted after
+        // the commit. Before the trigger: leaving SELLER_CONFIRMED clears the warning
+        // job's id.
+        var endedJobs = await _scheduling.DetachTimeoutJobsAsync(transaction.Id, cancellationToken);
+
         var machine = new TransactionStateMachine(transaction, transaction.RowVersion);
         try
         {
@@ -152,6 +162,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
         }
         catch (DomainException ex)
         {
+            _db.ChangeTracker.Clear();
             return CancelFailure(AdminCancelTransactionStatus.InvalidStateTransition,
                 ex.ErrorCode,
                 ex.Message);
@@ -166,9 +177,6 @@ public sealed class AdminTransactionService : IAdminTransactionService
         TransactionHistoryRecorder.Record(
             _db, transaction, previousStatus, TransactionTrigger.AdminCancel,
             ActorType.ADMIN, adminUserId, occurredAt);
-
-        // 5a. Cancel pending Hangfire timeout / warning jobs (idempotent).
-        await _scheduling.CancelTimeoutJobsAsync(transaction.Id, cancellationToken);
 
         // 5c. Payment refund when buyer had paid.
         if (paymentWasReceived && transaction.BuyerId is { } buyerForRefund
@@ -237,6 +245,9 @@ public sealed class AdminTransactionService : IAdminTransactionService
                 AdminTransactionErrorCodes.TransactionChangedConcurrently,
                 "The transaction changed while it was being cancelled; reload and try again.");
         }
+
+        // T232 — only now: a cancel that lost must leave the jobs where they are.
+        _scheduling.DeleteEndedJobs(transaction.Id, endedJobs, _logger);
 
         await DecidePaymentsAsync(transaction.Id, "admin-cancel");
         var paymentRefunded = refundsAcceptedPayment
@@ -599,9 +610,10 @@ public sealed class AdminTransactionService : IAdminTransactionService
         // are about to cancel the transaction).
         transaction.TimeoutRemainingSeconds = null;
 
-        // Step 3 — fire AdminCancel. Hangfire jobs were already cancelled at
-        // hold-time by FreezeAsync; CancelTimeoutJobsAsync below stays
-        // defensive (idempotent).
+        // Step 3 — fire AdminCancel. FreezeAsync already deleted the window's jobs
+        // when the hold was applied; a row that still names some lets go of them
+        // here and they are deleted after the commit (T232, same order as AD19).
+        var endedJobs = await _scheduling.DetachTimeoutJobsAsync(transaction.Id, cancellationToken);
         var cancelReason = $"Hold sonrası iptal: {trimmedNote}";
         try
         {
@@ -609,12 +621,11 @@ public sealed class AdminTransactionService : IAdminTransactionService
         }
         catch (DomainException ex)
         {
+            _db.ChangeTracker.Clear();
             return ReleaseFailure(ReleaseEmergencyHoldStatus.ValidationFailed,
                 ex.ErrorCode,
                 ex.Message);
         }
-
-        await _scheduling.CancelTimeoutJobsAsync(transaction.Id, cancellationToken);
 
         var occurredAt = _clock.GetUtcNow().UtcDateTime;
 
@@ -695,6 +706,7 @@ public sealed class AdminTransactionService : IAdminTransactionService
             cancellationToken);
 
         if (!await TrySaveReleaseAsync(cancellationToken)) return ReleaseConflict();
+        _scheduling.DeleteEndedJobs(transaction.Id, endedJobs, _logger);
 
         // T176 (⚠ PARA) — payments that became final during the hold go back one
         // by one, like late payments; the accepted one goes through the event above.

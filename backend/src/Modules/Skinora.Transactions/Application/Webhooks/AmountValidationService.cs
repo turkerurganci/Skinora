@@ -84,7 +84,7 @@ public sealed class AmountValidationService : IAmountValidationService
             paymentAddress, transaction.BuyerRefundAddress, payment, paymentAddress.ExpectedToken, cancellationToken);
     }
 
-    public async Task<AmountValidationOutcome> DecidePaymentAsync(
+    public async Task<PaymentDecision> DecidePaymentAsync(
         BlockchainTransaction payment,
         decimal? preparedRefundFee,
         string correlationId,
@@ -96,7 +96,7 @@ public sealed class AmountValidationService : IAmountValidationService
             _logger.LogWarning(
                 "Payment {PaymentId} txHash={TxHash} is the one transaction {TransactionId} was paid with; its missing result is written, no money moves. correlationId={CorrelationId}",
                 payment.Id, payment.TxHash, payment.TransactionId, correlationId);
-            return AmountValidationOutcome.AcceptedExact;
+            return new PaymentDecision(AmountValidationOutcome.AcceptedExact, []);
         }
 
         // 05 §12.7 "Karar sırası", 02 §4.4 — a transaction that already ended,
@@ -106,10 +106,15 @@ public sealed class AmountValidationService : IAmountValidationService
             .Select(t => (TransactionStatus?)t.Status)
             .FirstOrDefaultAsync(cancellationToken);
         var fee = new RefundFeeSource(EstimateNow: false, preparedRefundFee);
-        return status is { } known && TransactionStatusSets.Terminal.Contains(known)
+        var endedJobs = new List<string>(2);
+        var outcome = status is { } known && TransactionStatusSets.Terminal.Contains(known)
             ? await ValidateLatePaymentAsync(payment, fee, correlationId, cancellationToken)
-            : await ValidateConfirmedPaymentAsync(payment, fee, correlationId, cancellationToken);
+            : await ValidateConfirmedPaymentAsync(payment, fee, endedJobs, correlationId, cancellationToken);
+        return new PaymentDecision(outcome, endedJobs);
     }
+
+    public void DeleteEndedJobs(Guid transactionId, IReadOnlyList<string> jobIds) =>
+        _timeoutScheduling.DeleteEndedJobs(transactionId, jobIds, _logger);
 
     /// <summary>
     /// T176 — true when the transaction was paid with this very row but nothing
@@ -157,11 +162,13 @@ public sealed class AmountValidationService : IAmountValidationService
         BlockchainTransaction confirmedPayment,
         string correlationId,
         CancellationToken cancellationToken) =>
-        ValidateConfirmedPaymentAsync(confirmedPayment, RefundFeeSource.Live, correlationId, cancellationToken);
+        ValidateConfirmedPaymentAsync(confirmedPayment, RefundFeeSource.Live, [], correlationId, cancellationToken);
 
+    /// <param name="endedJobs">Receives the jobs of the payment window when the payment is accepted.</param>
     private async Task<AmountValidationOutcome> ValidateConfirmedPaymentAsync(
         BlockchainTransaction confirmedPayment,
         RefundFeeSource fee,
+        List<string> endedJobs,
         string correlationId,
         CancellationToken cancellationToken)
     {
@@ -218,7 +225,7 @@ public sealed class AmountValidationService : IAmountValidationService
         // leaves the row without a result, so it is tried again (T176).
         if (received == expected)
         {
-            if (!await AdvanceStateMachineAsync(transaction, confirmedPayment, correlationId, cancellationToken))
+            if (!await AdvanceStateMachineAsync(transaction, confirmedPayment, endedJobs, correlationId, cancellationToken))
                 return AmountValidationOutcome.StateMachineRejected;
             confirmedPayment.PaymentOutcome = PaymentOutcome.ACCEPTED;
             return AmountValidationOutcome.AcceptedExact;
@@ -231,6 +238,7 @@ public sealed class AmountValidationService : IAmountValidationService
                 paymentAddress,
                 transaction,
                 fee,
+                endedJobs,
                 correlationId,
                 cancellationToken);
         }
@@ -526,6 +534,7 @@ public sealed class AmountValidationService : IAmountValidationService
         PaymentAddress paymentAddress,
         Transaction transaction,
         RefundFeeSource fee,
+        List<string> endedJobs,
         string correlationId,
         CancellationToken cancellationToken)
     {
@@ -551,7 +560,7 @@ public sealed class AmountValidationService : IAmountValidationService
         // Advance the state machine BEFORE deciding refund — the platform has the
         // expected amount so the buyer has paid in full from the contract's view.
         // Refused: nothing is refunded either and the row stays undecided (T176).
-        if (!await AdvanceStateMachineAsync(transaction, confirmedPayment, correlationId, cancellationToken))
+        if (!await AdvanceStateMachineAsync(transaction, confirmedPayment, endedJobs, correlationId, cancellationToken))
             return AmountValidationOutcome.StateMachineRejected;
         confirmedPayment.PaymentOutcome = PaymentOutcome.ACCEPTED;
 
@@ -787,6 +796,7 @@ public sealed class AmountValidationService : IAmountValidationService
     private async Task<bool> AdvanceStateMachineAsync(
         Transaction transaction,
         BlockchainTransaction confirmedPayment,
+        List<string> endedJobs,
         string correlationId,
         CancellationToken cancellationToken)
     {
@@ -804,6 +814,15 @@ public sealed class AmountValidationService : IAmountValidationService
             return false;
         }
 
+        // WP16, T232 (⚠ PARA) — the payment window ends, and so do its timeout and
+        // warning jobs. Their ids are taken before the trigger: leaving
+        // SELLER_CONFIRMED clears the warning job's id, and that job then stayed and
+        // warned the seller hours too early, in place of the warning that was due.
+        // Only the ids are taken here. The jobs are deleted by whoever commits this
+        // payment, after the commit (PaymentOutcomeProcessor): a payment that is not
+        // written leaves its window guarded.
+        var jobIds = await _timeoutScheduling.DetachTimeoutJobsAsync(transaction.Id, cancellationToken);
+
         var previousStatus = transaction.Status;
         try
         {
@@ -817,20 +836,13 @@ public sealed class AmountValidationService : IAmountValidationService
             return false;
         }
 
+        endedJobs.AddRange(jobIds);
+
         // WP15 — audit-trail row (06 §3.6). Payment confirmation is a SYSTEM
         // transition (driven by the on-chain finality webhook).
         TransactionHistoryRecorder.Record(
             _db, transaction, previousStatus, TransactionTrigger.ConfirmPayment,
             ActorType.SYSTEM, SeedConstants.SystemUserId, _clock.GetUtcNow().UtcDateTime);
-
-        // WP16 — payment arrived, so cancel the per-tx payment-timeout job armed
-        // on the SELLER_CONFIRMED transition (06 §3.5). Mirrors the cancel-after-fire
-        // convention in AdminTransactionService:
-        // the payment job (PaymentTimeoutJobId, untouched by the SELLER_CONFIRMED
-        // OnExit) is deleted now; the warning job is already a self-guarding no-op
-        // (WarningDispatcher rejects a non-SELLER_CONFIRMED state). Without this the
-        // payment-timeout job would sit until its deadline and fire a silent no-op.
-        await _timeoutScheduling.CancelTimeoutJobsAsync(transaction.Id, cancellationToken);
 
         // T124 — the seller's delivery window opens here and nowhere else
         // (02 §3.1 "adım 6–7"): PAYMENT_RECEIVED is the only state that can

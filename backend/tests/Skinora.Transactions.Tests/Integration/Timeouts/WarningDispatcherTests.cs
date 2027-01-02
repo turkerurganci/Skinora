@@ -102,6 +102,8 @@ public class WarningDispatcherTests : IntegrationTestBase
             paymentDeadline: nowUtc.AddMinutes(15),
             buyerId: _buyer.Id,
             buyerRefundAddress: TimeoutTestFixtures.ValidWallet);
+        // T232 — as the payment leaves it: with a running delivery window to warn about.
+        transaction.DeliveryDeadline = nowUtc.AddMinutes(1400);
         Context.Set<Transaction>().Add(transaction);
         await Context.SaveChangesAsync();
 
@@ -111,6 +113,30 @@ public class WarningDispatcherTests : IntegrationTestBase
             .AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
         Assert.Null(persisted.TimeoutWarningSentAt);
         Assert.Empty(_outbox.Published);
+    }
+
+    /// <summary>T232 — the delivery warning goes to the seller, and only in the delivery phase.</summary>
+    [Theory]
+    [InlineData(TransactionStatus.PAYMENT_RECEIVED, true)]
+    [InlineData(TransactionStatus.SELLER_CONFIRMED, false)]
+    public async Task DispatchDeliveryWarning_Warns_The_Seller_In_The_Delivery_Phase_Only(
+        TransactionStatus status, bool warns)
+    {
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var transaction = NewEscrowedTransaction(paymentDeadline: nowUtc.AddMinutes(15));
+        transaction.Status = status;
+        transaction.DeliveryDeadline = nowUtc.AddMinutes(360);
+        Context.Set<Transaction>().Add(transaction);
+        await Context.SaveChangesAsync();
+
+        await BuildSut().DispatchDeliveryWarningAsync(transaction.Id);
+
+        var persisted = await Context.Set<Transaction>()
+            .AsNoTracking().SingleAsync(t => t.Id == transaction.Id);
+        Assert.Equal(warns ? nowUtc : null, persisted.TimeoutWarningSentAt);
+        Assert.Equal(
+            warns ? [(_seller.Id, 360)] : [],
+            _outbox.Published.Cast<TimeoutWarningEvent>().Select(e => (e.RecipientUserId, e.RemainingMinutes)));
     }
 
     [Fact]

@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import messages from "@/i18n/messages/en.json";
+import es from "@/i18n/messages/es.json";
+import tr from "@/i18n/messages/tr.json";
+import zh from "@/i18n/messages/zh.json";
 import { TransactionStatus } from "@/types/enums";
 import type { TransactionDetailResponse } from "@/lib/api/transactions";
 import { StateActionPanel } from "./StateActionPanel";
@@ -47,11 +50,24 @@ function baseDetail(overrides: Partial<TransactionDetailResponse>): TransactionD
   };
 }
 
-function renderPanel(detail: TransactionDetailResponse, isSuspended = false) {
+/** T232 — written out, not read from the catalogue: a catalogue that says something else must fail. */
+const CHANGED_MEANWHILE = [
+  ["en", messages, "The transaction's status has changed. Refresh the page."],
+  ["tr", tr, "İşlemin durumu değişti. Sayfayı yenileyin."],
+  ["es", es, "El estado de la transacción ha cambiado. Actualiza la página."],
+  ["zh", zh, "交易状态已发生变化。请刷新页面。"],
+] as const;
+
+function renderPanel(
+  detail: TransactionDetailResponse,
+  isSuspended = false,
+  locale: "en" | "tr" | "es" | "zh" = "en",
+  catalogue: object = messages,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale="en" messages={messages}>
+      <NextIntlClientProvider locale={locale} messages={catalogue as typeof messages}>
         <StateActionPanel
           detail={detail}
           profileWallets={[]}
@@ -230,27 +246,33 @@ describe("PAYMENT_RECEIVED row", () => {
     ).toBeVisible();
   });
 
-  it("says the transaction changed when the cancel lost a race (T231)", async () => {
-    const { ApiError } = await import("@/lib/api/client");
-    cancelTransaction.mockRejectedValue(
-      new ApiError(
-        { code: "TRANSACTION_CHANGED_CONCURRENTLY", message: "x", details: null },
-        "trace",
-        409,
-      ),
-    );
-    renderPanel(paymentReceived("seller"));
+  it.each(CHANGED_MEANWHILE)(
+    "says the transaction changed when the cancel lost a race (T231, %s)",
+    async (locale, catalogue, text) => {
+      const { ApiError } = await import("@/lib/api/client");
+      cancelTransaction.mockRejectedValue(
+        new ApiError(
+          { code: "TRANSACTION_CHANGED_CONCURRENTLY", message: "x", details: null },
+          "trace",
+          409,
+        ),
+      );
+      renderPanel(paymentReceived("seller"), false, locale, catalogue);
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel Transaction" }));
-    fireEvent.change(await screen.findByRole("textbox"), {
-      target: { value: "I no longer want to sell this item." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: messages.cancelModal.confirm }));
+      fireEvent.click(
+        screen.getByRole("button", { name: catalogue.transactionDetail.actions.cancel }),
+      );
+      const reason = await screen.findByRole("textbox");
+      fireEvent.change(reason, {
+        target: { value: "I no longer want to sell this item." },
+      });
+      // In Chinese the button that opens the dialog has the same name.
+      const dialog = within(reason.closest("dialog")!);
+      fireEvent.click(dialog.getByRole("button", { name: catalogue.cancelModal.confirm }));
 
-    expect(
-      await screen.findByText("The transaction's status has changed. Refresh the page."),
-    ).toBeVisible();
-  });
+      expect(await screen.findByText(text)).toBeVisible();
+    },
+  );
 
   it("asks the buyer to confirm before sending an irreversible receipt", async () => {
     confirmReceipt.mockResolvedValue({

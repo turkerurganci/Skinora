@@ -175,7 +175,7 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         {
             try
             {
-                await _warnings.DispatchWarningAsync(id);
+                await _warnings.DispatchDeliveryWarningAsync(id);
             }
             catch (Exception ex)
             {
