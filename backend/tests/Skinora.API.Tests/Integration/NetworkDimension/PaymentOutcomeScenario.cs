@@ -42,6 +42,12 @@ public abstract class PaymentOutcomeScenario : PayoutRefundScenario
 
     protected readonly CountingGasFee Fees = new();
 
+    /// <summary>Zamanlayıcı; işleri izleyen test buraya gerçek Hangfire deposunu koyar.</summary>
+    protected IBackgroundJobScheduler Jobs { get; set; } = Mock.Of<IBackgroundJobScheduler>();
+
+    /// <summary>Taramanın uyarı göndericisi; uyarıyı izleyen test gerçeğini verir.</summary>
+    protected virtual IWarningDispatcher Warnings(AppDbContext ctx) => Mock.Of<IWarningDispatcher>();
+
     protected async Task<PaymentAddress> SeedAwaitingPaymentAsync(
         BlockchainNetwork network = BlockchainNetwork.TRON,
         TransactionStatus status = TransactionStatus.SELLER_CONFIRMED,
@@ -99,7 +105,7 @@ public abstract class PaymentOutcomeScenario : PayoutRefundScenario
     protected AdminTransactionService Admins(AppDbContext ctx, bool withStep = true) =>
         new(
             ctx, new OutboxService(ctx), new AuditLogger(ctx, Clock), Scheduling(ctx),
-            new TimeoutFreezeService(ctx, Mock.Of<IBackgroundJobScheduler>(), Scheduling(ctx), Clock),
+            new TimeoutFreezeService(ctx, Jobs, Scheduling(ctx), Clock),
             PostCancel(ctx), Clock, withStep ? Step(ctx) : null);
 
     protected TimeoutExecutor Timeouts(
@@ -116,12 +122,12 @@ public abstract class PaymentOutcomeScenario : PayoutRefundScenario
         new(
             ctx, Mock.Of<IBackgroundJobScheduler>(), Clock, SideEffects(ctx), PostCancel(ctx),
             Mock.Of<ITransactionReputationRefresher>(), Mock.Of<IDeliveryTimeoutRound>(),
-            Mock.Of<IWarningDispatcher>(), Mock.Of<ISteamTradeEligibilityChecker>(),
+            Warnings(ctx), Mock.Of<ISteamTradeEligibilityChecker>(),
             Options.Create(new TimeoutSchedulingOptions()),
             NullLogger<DeadlineScannerJob>.Instance, withStep ? Step(ctx) : null);
 
     protected TimeoutSchedulingService Scheduling(AppDbContext ctx) =>
-        new(ctx, Mock.Of<IBackgroundJobScheduler>(), Clock);
+        new(ctx, Jobs, Clock);
 
     protected static PostCancelMonitorStarter PostCancel(AppDbContext ctx) =>
         new(ctx, new OutboxService(ctx), Contracts, NullLogger<PostCancelMonitorStarter>.Instance);
