@@ -35,9 +35,13 @@ export const seed = {
   buyerTradeUrl: 'https://steamcommunity.com/tradeoffer/new/?partner=39734333&token=E2ETOKEN',
   priceCacheId: '44444444-4444-4444-4444-444444444444',
   // Admin actor for the admin-cancel scenarios (T108). AuditLog.ActorId is an
-  // FK to Users, so the admin must exist as a row; the CANCEL_TRANSACTIONS
-  // permission itself comes from the super_admin role claim on the JWT.
+  // FK to Users, so the admin must exist as a row, and since T227 the backend
+  // reads the admin's role from the database on every request: a super_admin
+  // claim alone is refused. ensureAdmin() writes the user, the role and the
+  // assignment.
   adminId: '55555555-5555-5555-5555-555555555555',
+  adminRoleId: '55555555-5555-5555-5555-555555555556',
+  adminUserRoleId: '55555555-5555-5555-5555-555555555557',
   adminSteamId: '76561198000000099',
   // Fixed id for the account-level FraudFlag the T111 fund-flow-block scenario
   // inserts for the seller (so the test can reject it by id to unblock).
@@ -446,8 +450,9 @@ async function insertPriceCache(id: string, marketHashName: string): Promise<voi
 /** Idempotently ensure the admin User exists (T108 admin-cancel scenarios).
  *  Insert-if-absent rather than delete+recreate: admin cancel writes AuditLog
  *  rows referencing this id under a NO ACTION FK, so the row must persist across
- *  tests. The super_admin role on the JWT — not a DB role assignment — grants
- *  the CANCEL_TRANSACTIONS permission. */
+ *  tests. The token's super_admin claim is not enough (T227): the backend asks
+ *  the database who the caller is now, so the super admin role and its
+ *  assignment are seeded too. */
 export async function ensureAdmin(): Promise<void> {
   const p = await getPool();
   await p
@@ -455,6 +460,8 @@ export async function ensureAdmin(): Promise<void> {
     .input('id', sql.UniqueIdentifier, seed.adminId)
     .input('steamId', sql.NVarChar(20), seed.adminSteamId)
     .input('name', sql.NVarChar(100), 'E2E Admin')
+    .input('roleId', sql.UniqueIdentifier, seed.adminRoleId)
+    .input('assignmentId', sql.UniqueIdentifier, seed.adminUserRoleId)
     .query(
       `IF NOT EXISTS (SELECT 1 FROM Users WHERE Id = @id)
          INSERT INTO Users (Id, SteamId, SteamDisplayName, PreferredLanguage,
@@ -464,7 +471,13 @@ export async function ensureAdmin(): Promise<void> {
            CreatedAt, UpdatedAt)
          VALUES (@id, @steamId, @name, 'en', 1, DATEADD(DAY,-400,SYSUTCDATETIME()), 0, 0, 0, 0,
            '1.0', DATEADD(DAY,-60,SYSUTCDATETIME()), DATEADD(DAY,-60,SYSUTCDATETIME()),
-           DATEADD(DAY,-60,SYSUTCDATETIME()), SYSUTCDATETIME());`,
+           DATEADD(DAY,-60,SYSUTCDATETIME()), SYSUTCDATETIME());
+       IF NOT EXISTS (SELECT 1 FROM AdminRoles WHERE Id = @roleId)
+         INSERT INTO AdminRoles (Id, Name, IsSuperAdmin, IsDeleted, CreatedAt, UpdatedAt)
+         VALUES (@roleId, 'E2E Super Admin', 1, 0, SYSUTCDATETIME(), SYSUTCDATETIME());
+       IF NOT EXISTS (SELECT 1 FROM AdminUserRoles WHERE Id = @assignmentId)
+         INSERT INTO AdminUserRoles (Id, UserId, AdminRoleId, AssignedAt, IsDeleted, CreatedAt, UpdatedAt)
+         VALUES (@assignmentId, @id, @roleId, SYSUTCDATETIME(), 0, SYSUTCDATETIME(), SYSUTCDATETIME());`,
     );
 }
 
