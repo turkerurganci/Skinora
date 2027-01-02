@@ -113,3 +113,5 @@ Silinen test yok.
 **Sürümler:** 05 v3.105, 09 v1.14. 07'nin sözleşmesi değişmedi. Plan satırı yok: bu kolun T223 ve sonrası görevlerinin plan belgesinde satırı yok, kayıt durum tablosunda.
 
 **Dış varsayım:** yok. **Gerçek uç:** yok.
+
+**CI sonrası (koşu 53264663633):** `NetworkContractTests`in üç testi düştü: sahte tutar servisi (`Mock.Of`) yeni `PaymentDecision` için boş değer döndürüyordu. Sahte servis artık "karar yok" cevabı verir; iki sınıf yerelde 28 / 28. Üretim kodu değişmedi.

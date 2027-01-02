@@ -69,9 +69,20 @@ public class NetworkContractTests : IntegrationTestBase
 
     private BlockchainWebhookHandler NewHandler(AppDbContext ctx) => new(
         ctx,
-        Mock.Of<IAmountValidationService>(),
+        UndecidedPayments(),
         new FakeTimeProvider(DateTimeOffset.UtcNow),
         NullLogger<BlockchainWebhookHandler>.Instance);
+
+    /// <summary>Leaves the payment without a result, so these tests see only what the webhook itself wrote.</summary>
+    private static IAmountValidationService UndecidedPayments()
+    {
+        var validation = new Mock<IAmountValidationService>();
+        validation
+            .Setup(v => v.DecidePaymentAsync(
+                It.IsAny<BlockchainTransaction>(), It.IsAny<decimal?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentDecision(default, []));
+        return validation.Object;
+    }
 
     private async Task<int> RowsForAsync(Guid paymentAddressId)
     {
