@@ -1,6 +1,6 @@
 # T231 — P2P kolunun son notları (⚠ PARA testi)
 
-**Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) · **Tarih:** 2027-01-02 · **Dal:** `task/T231-son-notlar` · **PR:** #486 · **Taban:** `feature/p2p-canli` (`34e6b2ac`, T228 dahil)
+**Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) · **Tarih:** 2027-01-02 · **Dal:** `task/T231-son-notlar` · **PR:** #486 · **Taban:** `feature/p2p-canli` (`33fe2370`; T228 ve #485 dahil)
 
 T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. Para gönderen kod değişmedi. Değişen üretim kodu: işlem sayfasının rozeti, bir hukuk başlığı, bir SQL dosyasının yazdığı açıklama metni ve kabul ile iptal uçlarının çakışmadaki cevabı.
 
@@ -123,7 +123,7 @@ Her biri tek başına uygulandı ve geri alındı.
 
 ## Bilinen sınırlar
 
-- **`RecurringJobRegistrationTests` #485 olmadan düşer** (o dala kadar kayıt statik sınıftan geçiyordu). Dal #485'i içermez; PR'ın CI'ı tabanla birleşik koştuğu için içerir.
+- **`RecurringJobRegistrationTests` #485 olmadan düşer** (o dala kadar kayıt statik sınıftan geçiyordu). #485 dala sonradan alındı (`f0d38421`).
 - Destek adresi testi yalnız `frontend/src` ve `backend/src` altındaki metin dosyalarına bakar; parçalanarak yazılan adresi göremez.
 - `04_UI_SPECS` v4.45 ve `plan/11_F9.md` v1.51: `plan/11_F9.md` v1.50, açık duran #484'ündür.
 - Açık ödeme sorunları panelde görünmez ve devredilemez; runbook'taki yol sorgu ve elden devirdir. Sorgu sunucuda denenmedi.
