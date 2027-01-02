@@ -65,4 +65,13 @@ internal static class TestAssemblyModuleInitializer
     [ModuleInitializer]
     internal static void KeepTheJobChainKeeperOfTestHostsIdle() =>
         Environment.SetEnvironmentVariable("JobChainKeeper__IntervalSeconds", "86400");
+
+    // T226 — the restart recovery of an endpoint test's host fails at the start (its
+    // tables come later) and is repeated every 10 s. The repeat writes over the single
+    // SQLite connection the host shares with the test's own request, which then ends in
+    // "SqliteConnection does not support nested transactions" and a 500. A day means
+    // never; the repeat has its own tests (RestartRecoveryRetryTests, JobChainHost).
+    [ModuleInitializer]
+    internal static void KeepTheRecoveryOfTestHostsFromRepeating() =>
+        Environment.SetEnvironmentVariable("Timeouts__RecoveryRetrySeconds", "86400");
 }
