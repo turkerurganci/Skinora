@@ -92,10 +92,10 @@ public sealed class AmountValidationServiceTests : IDisposable
         _connection.Dispose();
     }
 
-    // WP16 — records CancelTimeoutJobsAsync so tests can assert the payment-timeout
-    // job is cancelled when (and only when) the payment confirmation advances the
-    // state machine to PAYMENT_RECEIVED. T124 adds the mirror-image record for
-    // ArmDeliveryDeadlineAsync.
+    // WP16, T232 — records DetachTimeoutJobsAsync so tests can assert the window's jobs
+    // are let go of when (and only when) the payment confirmation advances the state
+    // machine to PAYMENT_RECEIVED. Deleting one here is an error: the service does not
+    // commit. T124 adds the mirror-image record for ArmDeliveryDeadlineAsync.
     //
     // The stub deliberately does NOT write a deadline onto the entity: a double
     // that reproduces production arithmetic would let this class "prove" AC2
@@ -105,21 +105,20 @@ public sealed class AmountValidationServiceTests : IDisposable
     // ConfirmPayment path calls it.
     private sealed class RecordingTimeoutScheduling : ITimeoutSchedulingService
     {
-        public List<Guid> Cancelled { get; } = [];
+        public List<Guid> Detached { get; } = [];
         public List<Guid> DeliveryArmed { get; } = [];
 
         public Task<TimeoutJobIds> SchedulePaymentTimeoutAsync(Guid transactionId, CancellationToken cancellationToken)
             => Task.FromResult(new TimeoutJobIds("p", "w"));
 
         public Task CancelTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
-        {
-            Cancelled.Add(transactionId);
-            return Task.CompletedTask;
-        }
-
-        // T231 — the two-step form belongs to the user's cancellation.
-        public Task<string[]> DetachTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
             => throw new NotSupportedException();
+
+        public Task<string[]> DetachTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
+        {
+            Detached.Add(transactionId);
+            return Task.FromResult<string[]>(["p", "w"]);
+        }
 
         public void DeleteTimeoutJob(string jobId) => throw new NotSupportedException();
 
@@ -148,8 +147,8 @@ public sealed class AmountValidationServiceTests : IDisposable
         Assert.Equal(TransactionStatus.PAYMENT_RECEIVED, fixture.Transaction.Status);
         Assert.NotNull(fixture.Transaction.PaymentReceivedAt);
         Assert.Single(_outbox.Events.OfType<PaymentReceivedEvent>());
-        // WP16 — payment arrived → the per-tx payment-timeout job is cancelled.
-        Assert.Contains(fixture.Transaction.Id, _timeoutScheduling.Cancelled);
+        // WP16 — payment arrived → the window's jobs are let go of, once.
+        Assert.Equal([fixture.Transaction.Id], _timeoutScheduling.Detached);
         // T124 — and the seller's delivery window opens in the same unit of work.
         Assert.Contains(fixture.Transaction.Id, _timeoutScheduling.DeliveryArmed);
         Assert.Empty(_outbox.Events.OfType<BuyerPaymentInsufficientEvent>());
@@ -279,7 +278,7 @@ public sealed class AmountValidationServiceTests : IDisposable
         // State machine MUST NOT advance — timeout continues per 02 §4.4.
         Assert.Equal(TransactionStatus.SELLER_CONFIRMED, fixture.Transaction.Status);
         // WP16 — the payment-timeout job stays armed (no advance → no cancel).
-        Assert.DoesNotContain(fixture.Transaction.Id, _timeoutScheduling.Cancelled);
+        Assert.DoesNotContain(fixture.Transaction.Id, _timeoutScheduling.Detached);
         // T124 — no advance means no delivery window: the seller has been asked
         // for nothing yet, so a deadline here would count time against them.
         Assert.Empty(_timeoutScheduling.DeliveryArmed);

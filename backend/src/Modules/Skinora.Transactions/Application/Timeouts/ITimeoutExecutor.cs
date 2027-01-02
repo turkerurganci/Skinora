@@ -17,11 +17,22 @@ public interface ITimeoutExecutor
 }
 
 /// <summary>
-/// Hangfire job target for the per-transaction warning. The default
-/// implementation (T47) only marks the warning as sent; the real notification
-/// fan-out is forward-deferred to T48.
+/// Sends the "time is running out" warning (02 §3.4), one method per phase: who is
+/// warned and who decides the moment differ.
 /// </summary>
 public interface IWarningDispatcher
 {
+    /// <summary>
+    /// Hangfire job target of the payment phase: warns the buyer. Does nothing in any
+    /// other phase, so a job that outlived the payment cannot use up the delivery
+    /// warning (T232). Jobs waiting in the storage name this method and its one
+    /// argument; neither may change.
+    /// </summary>
     Task DispatchWarningAsync(Guid transactionId);
+
+    /// <summary>
+    /// The delivery phase: warns the seller. Called only by <see cref="IDeadlineScannerJob"/>,
+    /// which knows when the warning is due (05 §4.4).
+    /// </summary>
+    Task DispatchDeliveryWarningAsync(Guid transactionId);
 }

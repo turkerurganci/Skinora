@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-02 — T229B (⚠ PARA): yalancı alarmlar ve T226 doğrulamasının üç notu; bağımsız doğrulama tur 3 ✓ PASS ([`T229B_REPORT.md`](TASK_REPORTS/T229B_REPORT.md)).
+
 **Önceki güncelleme:** 2027-01-02 — T231 (⚠ PARA testi): P2P kolundaki doğrulamaların küçük notları; bağımsız doğrulama tur 2 ✓ PASS, #486 ile birleşti ([`T231_REPORT.md`](TASK_REPORTS/T231_REPORT.md)).
 
 **Önceki güncelleme:** 2027-01-01 — T228 (⚠ PARA): envanter okuyucusunun dar ve gevşek hâlleri, okunamayan satıcı uyarısı, eksik liste iletisi ve T227 doğrulama notları; doğrulaması bekliyor.

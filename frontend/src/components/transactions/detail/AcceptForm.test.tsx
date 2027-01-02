@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "@/i18n/messages/en.json";
+import es from "@/i18n/messages/es.json";
+import tr from "@/i18n/messages/tr.json";
+import zh from "@/i18n/messages/zh.json";
 import { BlockchainNetwork } from "@/types/enums";
 import type { UserWalletEntry } from "@/lib/api/users";
 import { AcceptForm } from "./AcceptForm";
@@ -26,15 +29,25 @@ const QUOTES = [
   { network: "ETHEREUM", networkFeeAmount: "0.00", totalAmount: "20.40" },
 ];
 
+/** T232 — written out, not read from the catalogue: a catalogue that says something else must fail. */
+const CHANGED_MEANWHILE = [
+  ["en", messages, "The transaction's status has changed. Refresh the page."],
+  ["tr", tr, "İşlemin durumu değişti. Sayfayı yenileyin."],
+  ["es", es, "El estado de la transacción ha cambiado. Actualiza la página."],
+  ["zh", zh, "交易状态已发生变化。请刷新页面。"],
+] as const;
+
 function renderForm(
   props: Partial<{
     acceptedNetworks: string[] | null;
     profileWallets: UserWalletEntry[];
     networkQuotes: typeof QUOTES;
   }> = {},
+  locale: "en" | "tr" | "es" | "zh" = "en",
+  catalogue: object = messages,
 ) {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={catalogue as typeof messages}>
       <AcceptForm
         transactionId="tx-1"
         acceptedNetworks={
@@ -254,22 +267,23 @@ describe("AcceptForm — network choice (T156)", () => {
     expect(screen.getByTestId("accept-refund-input")).toHaveValue("");
   });
 
-  it("says the transaction changed when the seller cancelled at the same moment (T231)", async () => {
-    const { ApiError } = await import("@/lib/api/client");
-    acceptTransaction.mockRejectedValue(
-      new ApiError(
-        { code: "TRANSACTION_CHANGED_CONCURRENTLY", message: "x", details: null },
-        "trace",
-        409,
-      ),
-    );
-    renderForm({ acceptedNetworks: ["TRON"] });
-    fireEvent.change(screen.getByTestId("accept-refund-input"), { target: { value: TRON_ADDR } });
-    fireEvent.click(screen.getByTestId("accept-submit"));
-    expect(
-      await screen.findByText("The transaction's status has changed. Refresh the page."),
-    ).toBeVisible();
-  });
+  it.each(CHANGED_MEANWHILE)(
+    "says the transaction changed when the seller cancelled at the same moment (T231, %s)",
+    async (locale, catalogue, text) => {
+      const { ApiError } = await import("@/lib/api/client");
+      acceptTransaction.mockRejectedValue(
+        new ApiError(
+          { code: "TRANSACTION_CHANGED_CONCURRENTLY", message: "x", details: null },
+          "trace",
+          409,
+        ),
+      );
+      renderForm({ acceptedNetworks: ["TRON"] }, locale, catalogue);
+      fireEvent.change(screen.getByTestId("accept-refund-input"), { target: { value: TRON_ADDR } });
+      fireEvent.click(screen.getByTestId("accept-submit"));
+      expect(await screen.findByText(text)).toBeVisible();
+    },
+  );
 
   it("names the network in a NETWORK_UNAVAILABLE rejection", async () => {
     const { ApiError } = await import("@/lib/api/client");

@@ -296,7 +296,10 @@ internal static class TimeoutTestFixtures
     {
         public List<Guid> Warned { get; } = [];
 
-        public Task DispatchWarningAsync(Guid transactionId)
+        /// <summary>T232 — the payment phase's Hangfire job; the scanner must not call it.</summary>
+        public Task DispatchWarningAsync(Guid transactionId) => throw new NotSupportedException();
+
+        public Task DispatchDeliveryWarningAsync(Guid transactionId)
         {
             Warned.Add(transactionId);
             return Task.CompletedTask;

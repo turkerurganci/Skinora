@@ -245,7 +245,8 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
         // An older payment became final meanwhile; it goes first (05 §12.7 "Sıra").
         if (payment.Id != expectedPaymentId) return StepResult.Changed;
 
-        var outcome = await _amountValidation.DecidePaymentAsync(payment, refundFee, correlationId, cancellationToken);
+        var (outcome, endedJobs) = await _amountValidation.DecidePaymentAsync(
+            payment, refundFee, correlationId, cancellationToken);
         if (outcome == AmountValidationOutcome.RefundFeeRequired) return StepResult.FeeRequired;
         if (payment.PaymentOutcome is null) return StepResult.Unresolved;
 
@@ -254,6 +255,10 @@ public sealed class PaymentOutcomeProcessor : IPaymentOutcomeProcessor
         _logger.LogInformation(
             "Payment {PaymentId} of transaction {TransactionId} decided: {PaymentOutcome} ({Outcome}). correlationId={CorrelationId}",
             payment.Id, transactionId, payment.PaymentOutcome, outcome, correlationId);
+
+        // T232 (⚠ PARA) — only now: this step owns the commit, and an attempt that was
+        // rolled back or repeated must leave the payment window guarded.
+        _amountValidation.DeleteEndedJobs(transactionId, endedJobs);
         return StepResult.Decided;
     }
 

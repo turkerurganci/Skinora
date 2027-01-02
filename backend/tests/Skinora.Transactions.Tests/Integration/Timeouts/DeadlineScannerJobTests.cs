@@ -734,8 +734,67 @@ public class DeadlineScannerJobTests : IntegrationTestBase
         Assert.Empty(warnings.Warned);
     }
 
-    private DeadlineScannerJob CreateSutWithWarnings(
-        TimeoutTestFixtures.RecordingWarningDispatcher warnings) =>
+    /// <summary>
+    /// T232 — one warning loses its row to another writer. The dispatcher and the scanner share
+    /// a context, so the unwritten row used to fail every later save of the pass: the other
+    /// warnings and every timeout that was due.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task A_Warning_That_Cannot_Be_Written_Stops_Neither_The_Others_Nor_The_Timeouts()
+    {
+        await SetWarningRatioAsync("0.5");
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var buyer = await TimeoutTestFixtures.AddBuyerAsync(Context);
+        var deliveries = new List<Transaction>();
+        for (var i = 0; i < 2; i++)
+        {
+            var delivery = TimeoutTestFixtures.NewTransaction(
+                _seller.Id, TransactionStatus.PAYMENT_RECEIVED, nowUtc, buyerId: buyer.Id);
+            delivery.DeliveryDeadline = nowUtc.AddHours(1);
+            deliveries.Add(delivery);
+        }
+        var overdue = TimeoutTestFixtures.NewTransaction(
+            _seller.Id, TransactionStatus.CREATED, nowUtc, acceptDeadline: nowUtc.AddMinutes(-1));
+        Context.Set<Transaction>().AddRange([.. deliveries, overdue]);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        var warnings = new FirstWarningLosesItsRow(Context, _clock);
+        await CreateSutWithWarnings(warnings).ScanAndRescheduleAsync();
+
+        var rows = await Context.Set<Transaction>().AsNoTracking().ToDictionaryAsync(t => t.Id);
+        Assert.NotNull(warnings.Lost);
+        Assert.Null(rows[warnings.Lost.Value].TimeoutWarningSentAt);
+        Assert.NotNull(rows[deliveries.Single(d => d.Id != warnings.Lost).Id].TimeoutWarningSentAt);
+        Assert.Equal(TransactionStatus.CANCELLED_TIMEOUT, rows[overdue.Id].Status);
+    }
+
+    /// <summary>The real dispatcher; the first row it warns about changes just before it saves.</summary>
+    private sealed class FirstWarningLosesItsRow(AppDbContext db, TimeProvider clock) : IWarningDispatcher
+    {
+        private readonly WarningDispatcher _inner = new(
+            db, new CapturingOutboxService(), clock, NullLogger<WarningDispatcher>.Instance);
+
+        public Guid? Lost { get; private set; }
+
+        public Task DispatchWarningAsync(Guid transactionId) => throw new NotSupportedException();
+
+        public async Task DispatchDeliveryWarningAsync(Guid transactionId)
+        {
+            if (Lost is null)
+            {
+                Lost = transactionId;
+                // Tracked first, so the dispatcher gets this copy and its old row version.
+                await db.Set<Transaction>().SingleAsync(t => t.Id == transactionId);
+                await db.Database.ExecuteSqlAsync(
+                    $"UPDATE Transactions SET UpdatedAt = UpdatedAt WHERE Id = {transactionId}");
+            }
+            await _inner.DispatchDeliveryWarningAsync(transactionId);
+        }
+    }
+
+    private DeadlineScannerJob CreateSutWithWarnings(IWarningDispatcher warnings) =>
         new(Context, _scheduler, _clock,
             TimeoutTestFixtures.NoOpSideEffects(),
             TimeoutTestFixtures.NoOpPostCancelMonitor(),

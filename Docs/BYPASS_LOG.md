@@ -138,3 +138,5 @@ T11 discipline-only branch protection rejiminde `SKINORA_ALLOW_DIRECT_PUSH=1` il
 | 2026-12-29 18:40 UTC | Türker urgancı | fix/mssql-graceful-stop | `2362fb8e` | [ci-failure] PR #443: kirmizi kosu bu dalin kendi gecici olcum testinden; bu push onun teshisi |
 | 2026-12-29 18:44 UTC | Türker urgancı | fix/mssql-graceful-stop | `2dcb25ef` | [ci-failure] PR #443: kirmizi kosu bu dalin kendi gecici olcum testinden; bu push onun duzeltmesi |
 | 2027-01-02 01:39 UTC | turkerurganci | task/T231-son-notlar | `7e5b3d68` | [ci-failure] ci-failure fix-forward: koşu 53223689121 AccountClosingRaceTests eski istisnayı bekliyordu; test yeni 409 cevabına uyarlandı, Skinora.Transactions.Tests 2526/2526 yerelde yeşil |
+| 2027-01-02 08:01 UTC | turkerurganci | task/T232-kalan-uyari-isi | `6ec83567` | [ci-failure] ci-failure fix-forward: koşu 53264663633 NetworkContractTests'in sahte tutar servisi yeni PaymentDecision için null dönüyordu; test düzeltildi, iki sınıf yerelde 28/28 yeşil |
+| 2027-01-02 08:01 UTC | turkerurganci | task/T232-kalan-uyari-isi | `f9898562` | [ci-failure] ci-failure: BYPASS_LOG kaydı |

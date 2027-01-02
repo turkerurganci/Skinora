@@ -602,14 +602,17 @@ public class PaymentOutcomeTests : PaymentOutcomeScenario
             return quote;
         }
 
-        public async Task<AmountValidationOutcome> DecidePaymentAsync(
+        public async Task<PaymentDecision> DecidePaymentAsync(
             BlockchainTransaction payment, decimal? preparedRefundFee, string correlationId,
             CancellationToken cancellationToken)
         {
-            var outcome = await inner.DecidePaymentAsync(payment, preparedRefundFee, correlationId, cancellationToken);
-            Outcomes.Add(outcome);
-            return outcome;
+            var decision = await inner.DecidePaymentAsync(payment, preparedRefundFee, correlationId, cancellationToken);
+            Outcomes.Add(decision.Outcome);
+            return decision;
         }
+
+        public void DeleteEndedJobs(Guid transactionId, IReadOnlyList<string> jobIds) =>
+            inner.DeleteEndedJobs(transactionId, jobIds);
 
         public Task RaiseUndecidedPaymentAlertAsync(BlockchainTransaction payment, CancellationToken cancellationToken) =>
             inner.RaiseUndecidedPaymentAlertAsync(payment, cancellationToken);

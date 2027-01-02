@@ -577,6 +577,8 @@ public class FraudFlagServiceTests : IntegrationTestBase
     private sealed class NoOpWarningDispatcher : IWarningDispatcher
     {
         public Task DispatchWarningAsync(Guid transactionId) => Task.CompletedTask;
+
+        public Task DispatchDeliveryWarningAsync(Guid transactionId) => Task.CompletedTask;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────

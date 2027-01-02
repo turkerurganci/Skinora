@@ -46,10 +46,14 @@ public interface ITimeoutSchedulingService
 
     /// <summary>
     /// Deletes the active payment timeout + warning Hangfire jobs (if any) and
-    /// nulls the corresponding ids on the entity. Used by cancel / complete
-    /// transitions and by freeze (T50). Idempotent: missing or already-deleted
-    /// jobs are tolerated.
+    /// nulls the corresponding ids on the entity. Idempotent: missing or
+    /// already-deleted jobs are tolerated.
     /// </summary>
+    /// <remarks>
+    /// Not for a transition: the jobs are gone even if the caller's commit fails, and
+    /// after leaving <c>SELLER_CONFIRMED</c> the warning job's id is already cleared, so
+    /// that job stays (T232). Use <see cref="DetachTimeoutJobsAsync"/> before the trigger.
+    /// </remarks>
     Task CancelTimeoutJobsAsync(
         Guid transactionId, CancellationToken cancellationToken);
 

@@ -175,10 +175,13 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
         {
             try
             {
-                await _warnings.DispatchWarningAsync(id);
+                await _warnings.DispatchDeliveryWarningAsync(id);
             }
             catch (Exception ex)
             {
+                // T232 — the dispatcher shares this context: what it could not write
+                // would fail every later save of the pass, the timeouts included.
+                _db.ChangeTracker.Clear();
                 _logger.LogError(
                     ex,
                     "Delivery timeout warning failed for transaction {TransactionId} — "
@@ -284,6 +287,14 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
 
         var now = _clock.GetUtcNow().UtcDateTime;
 
+        // WP7 (P2P-DeliveryTimeoutWarning) — warn before cancelling.
+        // Scanner-driven rather than a delayed job, because 05 §4.4 makes the
+        // whole delivery phase scanner-driven; arming a Hangfire job here
+        // would give the phase a second, independent executor — exactly what
+        // ArmDeliveryDeadlineAsync deliberately avoids.
+        // Before the overdue rows are read: a failed warning clears the context (T232).
+        await DispatchDeliveryWarningsAsync(now);
+
         // Single query covers the three phases whose deadline decides on its
         // own. Filtered to honor the 09 §13.3 guards (IsOnHold +
         // TimeoutFrozenAt) inside SQL so frozen and emergency-held rows never
@@ -304,13 +315,6 @@ public sealed class DeadlineScannerJob : IDeadlineScannerJob
                         ))
             .Take(_options.DeadlineScannerBatchSize)
             .ToListAsync();
-
-        // WP7 (P2P-DeliveryTimeoutWarning) — warn before cancelling.
-        // Scanner-driven rather than a delayed job, because 05 §4.4 makes the
-        // whole delivery phase scanner-driven; arming a Hangfire job here
-        // would give the phase a second, independent executor — exactly what
-        // ArmDeliveryDeadlineAsync deliberately avoids.
-        await DispatchDeliveryWarningsAsync(now);
 
         var deliveryCancellations = await RunDeliveryTimeoutRoundsAsync(now);
         candidates.AddRange(deliveryCancellations);

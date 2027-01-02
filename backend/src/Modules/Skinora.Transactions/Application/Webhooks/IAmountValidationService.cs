@@ -36,11 +36,21 @@ public interface IAmountValidationService
     /// returns <see cref="AmountValidationOutcome.RefundFeeRequired"/>. The
     /// result stays null while the transaction is on hold.
     /// </summary>
-    Task<AmountValidationOutcome> DecidePaymentAsync(
+    /// <returns>
+    /// The outcome, and the scheduler's jobs an accepted payment ends. They still run:
+    /// the caller passes them to <see cref="DeleteEndedJobs"/> once its commit is through.
+    /// </returns>
+    Task<PaymentDecision> DecidePaymentAsync(
         BlockchainTransaction payment,
         decimal? preparedRefundFee,
         string correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// T232 — deletes the jobs of the payment window that a committed
+    /// <see cref="DecidePaymentAsync"/> ended. Never throws: the payment stands.
+    /// </summary>
+    void DeleteEndedJobs(Guid transactionId, IReadOnlyList<string> jobIds);
 
     /// <summary>
     /// The network fee of refunding <paramref name="payment"/>, asked before the
@@ -63,6 +73,10 @@ public interface IAmountValidationService
     /// the <see cref="PaymentAddress.ExpectedAmount"/> snapshot and apply the
     /// resulting side effects in the current EF Core change tracker.
     /// </summary>
+    /// <remarks>
+    /// No production caller since T176: payments go through <see cref="DecidePaymentAsync"/>.
+    /// The jobs an accepted payment ends are not reported here, so they are not deleted.
+    /// </remarks>
     /// <param name="confirmedPayment">
     /// The <see cref="BlockchainTransaction"/> row the caller has just
     /// transitioned to <c>Status=CONFIRMED</c>; expected
@@ -111,6 +125,11 @@ public interface IAmountValidationService
         string correlationId,
         CancellationToken cancellationToken);
 }
+
+/// <summary>What <see cref="IAmountValidationService.DecidePaymentAsync"/> decided.</summary>
+/// <param name="Outcome">The classification.</param>
+/// <param name="EndedJobs">T232 — jobs of the payment window to delete after the commit; empty unless the payment was accepted.</param>
+public sealed record PaymentDecision(AmountValidationOutcome Outcome, IReadOnlyList<string> EndedJobs);
 
 /// <summary>
 /// Classification produced by <see cref="IAmountValidationService"/> for
