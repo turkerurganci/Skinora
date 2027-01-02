@@ -1,8 +1,8 @@
 # T231 — P2P kolunun son notları (⚠ PARA testi)
 
-**Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor) · **Tarih:** 2027-01-02 · **Dal:** `task/T231-son-notlar` · **PR:** #486 · **Taban:** `feature/p2p-canli` (`33fe2370`; T228 ve #485 dahil)
+**Durum:** ⏳ Devam ediyor (yapım ve tur 1 düzeltmeleri bitti, yeniden doğrulama bekliyor) · **Tarih:** 2027-01-02 · **Dal:** `task/T231-son-notlar` · **PR:** #486 · **Taban:** `feature/p2p-canli` (`33fe2370`; T228 ve #485 dahil)
 
-T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. Para gönderen kod değişmedi. Değişen üretim kodu: işlem sayfasının rozeti, bir hukuk başlığı, bir SQL dosyasının yazdığı açıklama metni ve kabul ile iptal uçlarının çakışmadaki cevabı.
+T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. Para gönderen kod değişmedi. Değişen üretim kodu: işlem sayfasının rozeti, bir hukuk başlığı, bir SQL dosyasının yazdığı açıklama metni, kabul ile iptal uçlarının çakışmadaki cevabı ve kullanıcı iptalinin yeniden denenmesi (⚠ PARA yolu: iade isteği iptalle birlikte yazılır; aşağıda "Tur 1 düzeltmeleri").
 
 ## Yapılanlar
 
@@ -15,8 +15,8 @@ T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. P
 | 5. Rozet | İade kesinleşmeden "iade edildi" | İşlem sayfasında "İade bekleniyor", "İade ediliyor", "İade inceleniyor"; "iade edildi" yalnız kesinleşince |
 | 6. Belgeler | Eski cümleler | `04_UI_SPECS` §7.3 ve C01, "Son güncelleme" tek kayıt (eskiler `STATUS_CHANGELOG`'da), T175 koşulu |
 | 7. Zamana bağlı test | 1 saniyelik sınır istek yazılmadan dolabiliyordu | Sınır, istek karşıya vardıktan sonra iletilir |
-| 8. Aynı anda iptal ve kabul | Kaybeden taraf genel hata (500) | 409 `TRANSACTION_CHANGED_CONCURRENTLY`: "İşlemin durumu değişti. Sayfayı yenileyin." (dört dil). Kazanan aynı, yeniden deneme yok |
-| 9. Canlı halkaları yazan hata iletisi | | Yapıldı, sonra geri alındı: aynı iş `fix/p2p-test-hosts-isolated` dalında geliyor. `JobChainHost.cs` bu dalda değişmedi |
+| 8. Aynı anda iptal ve kabul | Kaybeden taraf genel hata (500) | 409 `TRANSACTION_CHANGED_CONCURRENTLY`: "İşlemin durumu değişti. Sayfayı yenileyin." (dört dil). Kazanan aynı. Tur 1'den sonra: kilitlenmede kaybeden iptal baştan denenir, iki iptalin çakışması da 409 |
+| 9. Canlı halkaları yazan hata iletisi | | Yapıldı, sonra geri alındı: aynı iş `fix/p2p-test-hosts-isolated` dalında (#485) geldi. `JobChainHost.cs` bu dalda madde 12 ve tur 1'in ileti düzeltmesiyle değişti |
 | 10. Runbook | | §I.6 (48 saat kesintide baştan başlar), §T madde 6 (askıya alırken açık ödeme sorunlarını devret) |
 | 11. Etkin yönetici yokken genel hata | | Yalnız backlog: `EscalateWithoutActiveAdminSaysGenericError` ⚪ |
 | 12. Düzenli iş testi | Düşünce nedeni görünmüyordu | İletide işin kaydı, bütün koşuları, sunucular, kuyruk ve bekçinin gördükleri. 90 saniye ve beklentiler aynı |
@@ -27,7 +27,7 @@ T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. P
 
 - **Oturumsuz izleyici:** sunucu ona iadenin hâlini göndermez. Rozet "İptal edildi" der; "iade edildi" demek doğrulanamaz bir iddia olurdu.
 - **Listeler ve yönetici ekranları:** uçlar iadenin hâlini taşımıyor; etiket değişmedi, backlog `RefundedBadgeInListsSaysDone` (⚪).
-- **Çakışma cevabı:** yeni kod açılmadı; aynı anlamdaki kod 07'de yönetici ve itiraz uçlarında vardı. Yalnız işlem satırının çakışması böyle döner; başka bir satırın çakışması hata olarak kalır.
+- **Çakışma cevabı:** yeni kod açılmadı; aynı anlamdaki kod 07'de yönetici ve itiraz uçlarında vardı. Yalnız işlem satırı değiştiyse böyle döner; işlem değişmemişse çakışma hata olarak kalır.
 - **Kararsız zincir testi için backlog satırı açılmadı:** kök neden bulundu, düzeltmesi öteki dalda.
 - **Zaman aşımı testi:** istemcinin gerçek 1 saniyelik sınırı duruyor; yalnız bağlantıya iletilmesi, istek varana kadar tutuluyor. Karşı taraf artık 3 saniye beklemek yerine istemci kapatana kadar susuyor. Hatanın gerçekten zaman aşımı olduğu da aranıyor.
 
@@ -39,6 +39,10 @@ T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. P
 | `DroppedSweepProcedureTests` | Yazılan metin artık birebir aranıyor (önce yalnız hash) |
 | `T172t_An_Answer_Lost_…(TimedOut)` | Yukarıdaki düzeltme; iddialar aynı, biri eklendi |
 | `Concurrent_Cancel_During_Accept_…` | Eski adı `…_Rethrows_…` idi ve hatanın dışarı çıkmasını bekliyordu (500); artık 409 bekler, iptalin durduğuna bakar |
+| `AccountClosingRaceTests` | Yeni yarış: iptal, kabulle kilitlenip kurban seçilir; `WithdrawAsync` sonucu döndürür ve gerçek teslim etmeme değerlendiricisiyle koşabilir. Eski iddialar aynı |
+| `TransactionCancellationServiceTests` | Sahte zamanlayıcı yeni iki adımı (kimliği bırak, sonra sil) tanır; kaybeden iptalin iş silmediği de aranır |
+| `NetworkChoiceLifecycleTests`, `AmountValidationServiceTests` | Yalnız sahte zamanlayıcıya iki yeni metot |
+| `page.refundBadge.test.tsx` | Beklenen metin katalogdan okunmaz, dört dilde sabit yazılıdır |
 
 Silinen test yok.
 
@@ -120,6 +124,80 @@ Her biri tek başına uygulandı ve geri alındı.
 | Ön yüzün tamamı | 1010 geçti, 1 atlandı (tabanda da atlanan) | yerel |
 | Ön yüz tip, lint, biçim, dil kataloğu | temiz | yerel |
 | Değişmeyen entegrasyon sınıfları | CI'a bırakıldı | CI |
+
+## Tur 1 düzeltmeleri
+
+Doğrulama tur 1 KALDI dedi (`T231_RAPORU-1`). B1 `3343c75e` ile kapandı; gerisi burada.
+
+| Bulgu | Şimdi |
+|---|---|
+| **B2 (⚠ PARA yolu)** iptal kilitlenme kurbanı olunca 500 | İptal okumasıyla birlikte baştan denenir (`DeadlockRetry`): geri alınır, izlenenler temizlenir, işlem yeniden okunur; taraf, askı, tutma ve durum yeniden sınanır. Durum ilk okunandan farklıysa 409 `TRANSACTION_CHANGED_CONCURRENTLY`, aynıysa iptal bir kez yazılır |
+| **N1** iki taraf aynı anda iptal ederse kaybeden 500 | Kaybeden de 409 alır. Çakışmayı ödeme adresi satırı bildirse de işlem satırının sürümüne bakılır; işlem değişmemişse hata görünür kalır |
+| **N2** zamanlayıcı işleri kayıttan önce siliniyordu | İptal kesinleşince silinir; kaybeden iptal işlere dokunmaz. Silme düşerse günlüğe uyarı yazılır, iptal geçerli kalır |
+| **B3** bekleme iletisi hazırlanırken çıkan hata asıl cümleyi gizliyordu | Asıl cümle hep yazılır, sonuna "ayrıntı okunamadı: …" eklenir |
+| **N3** rozet testi beklenen metni katalogdan okuyordu | Beklenen metinler dört dilde sabit |
+| **N4** `STATUS_CHANGELOG.md`'de çift T229 kaydı | Tek kayıt, sırası düzeldi |
+
+**Deneme hakkı bitince:** ilk deneme ve iki yineleme de kurban seçilirse veritabanı hatası olduğu gibi çıkar, kullanıcı 500 görür. Hiçbir şey yazılmamıştır, zamanlayıcı işleri yerindedir; kullanıcı yeniden iptal edebilir.
+
+**Ödeme tam o anda gelirse:** iki tarafın iptali de geçmez, 409 döner. Alıcı yeniden denerse 422 `PAYMENT_ALREADY_SENT` alır. Satıcı yeniden iptal ederse iade bir kez istenir. Satıcının eski kararı kendiliğinden uygulanmaz: ödemeden sonraki iptal satıcıya teslim etmeme yaptırımı da yazar, kararı yeni durumu görerek vermelidir.
+
+**Yolda bulunan ve düzelen kusur:** ödeme süresi uyarısının işi iptalde hiç silinmiyordu. İşlem "satıcı onayladı" durumundan çıkarken işin kimliği boşaltılıyordu, silme ondan sonra geliyordu. Kimlik artık geçişten önce alınıyor. Zararı yoktu: iş işlemi iptal edilmiş bulup bir şey yapmıyordu.
+
+### Serbest yarış
+
+Gerçek uçlar, gerçek SQL Server, her satır 250 tur. Ölçüm testi depoya girmedi. Her turda geçmiş satırı ve iptal olayı sayıldı: tutarsız tur iki sürümde de 0. Yeni serviste 409'ların üçü, iptal edilmiş işlemi baştan okuduğu için `INVALID_STATE_TRANSITION` koduyla geldi.
+
+| Yarış | `READ_COMMITTED_SNAPSHOT` | Eski servis: 500 | Yeni servis: 500 | Yeni serviste kaybeden iptal (409) |
+|---|---|---|---|---|
+| Satıcı iptali ve alıcı kabulü | kapalı | 15 | **0** | 77 |
+| Aynısı, tabloda 3000 başka işlem | kapalı | 23 | **0** | 88 |
+| Aynısı | açık | 0 | **0** | 31 |
+| İki tarafın iptali, ödeme adresi açık | kapalı | 236 | **0** | 250 |
+| Aynısı | açık | 250 | **0** | 250 |
+
+### Bozmalar
+
+Kopya ağaçta, her biri tek başına. Kümeler: **Y** = `CancellationRaceTests` + `JobChainHostMessageTests` (20), **K** = `AccountClosingRaceTests`'in yeni yarışı + `TransactionCancellationServiceTests` (29). Bozmasız ikisi de yeşil.
+
+| Bozma | Y: düşen / geçen | K: düşen / geçen |
+|---|---|---|
+| Eski iptal servisi | 18 / 2 | 13 / 16 |
+| Yinelemeden önce izlenenler temizlenmez | 5 / 15 | 0 / 29 |
+| Durum değişti mi bakılmaz | 4 / 16 | 1 / 28 |
+| İşlem hep "değişti" sayılır | 1 / 19 | |
+| Yalnız işlem satırının bildirdiği çakışma yakalanır (N1) | 2 / 18 | 0 / 29 |
+| İşler kayıttan önce silinir (N2) | 12 / 8 | 3 / 26 |
+| Silme hatası yakalanmaz | 1 / 19 | |
+| İşin kimliği geçişten sonra alınır | 5 / 15 | 0 / 29 |
+| İleti hazırlanırken çıkan hata yakalanmaz (B3) | 1 / 19 | |
+| İspanyolca "iade bekleniyor" metni "iade edildi" olur (N3) | rozet testi: 2 / 14 | |
+
+Eski serviste K'nin 13 düşüşünden 12'si sahte zamanlayıcı eski çağrıyı reddettiği içindir; ölçüm sayılacak olan yeni yarıştır. O da yalnız ayar kapalıyken düşer: açıkken bu yolda kilitlenme olmuyor. "Yalnız ödeme adresi değişti" testi eski serviste de hata görür; orada düşmesinin nedeni işlerin erken silinmesidir.
+
+### Değişen davranışa bakan testler
+
+`CancelAsync`, `/cancel`, `DbUpdateConcurrencyException` ve `CancelTimeoutJobsAsync` bütün test projelerinde arandı; hepsi yerelde koşuldu:
+
+- **İşlem testleri:** `AccountClosingRaceTests`, `TransactionAcceptanceServiceTests`, `TransactionCancellationServiceTests`, `NetworkChoiceLifecycleTests`, `TimeoutSchedulingServiceTests`, `AdminTransactionServiceTests`, `TransactionEntityTests`, `SettlementVerificationJobTests`, `AmountValidationServiceTests`.
+- **API testleri:** `TransactionLifecycleEndpointTests`, `WalletAddressEndpointTests`, `FrozenTimeoutReleaseTests`, `PaymentOutcomeTests`, `PaymentOutcomeFinishedAndFailedTests`, `PaymentOutcomeRaceTests`, `HeldPayoutCompletionRaceTests`, `RestartRecoveryRetryTests`, `CancellationRaceTests`. (`ReconciliationPagingTests` aramaya takılır, ilgisi yoktur.)
+
+### Tur 1 testleri
+
+| Küme | Sonuç | Nerede |
+|---|---|---|
+| `Skinora.Transactions.Tests`'in tamamı (iki küme: 386 + 2142) | 2528 / 2528 | yerel |
+| API: iptal, kabul, ödeme sonucu, donma ve iş zinciri sınıfları | 459 / 459 | yerel |
+| API: `PaymentOutcomeTests`, `PaymentOutcomeFinishedAndFailedTests` | 73 / 73 | yerel |
+| Birim testlerin tamamı | 3676 / 3676 | yerel |
+| Rozet testi; ön yüz tip, lint, biçim | 16 / 16; temiz | yerel |
+| `dotnet format` | temiz | yerel |
+| Öteki entegrasyon sınıfları | CI'a bırakıldı | CI |
+
+### Kalanlar
+
+- Yönetici iptali, bekletmeden iptal ve ödemenin kabulü işleri hâlâ kayıttan önce siler; kapsam dışı, backlog `AdminCancelDeletesJobsBeforeSave` (⚪).
+- Aynı kişinin iki ayrı işleminin aynı anda iptali kullanıcı satırında çakışırsa hata görünür kalır (500, hiçbir şey yazılmaz); eskiden de böyleydi. Koddan okundu, koşulmadı.
 
 ## Bilinen sınırlar
 

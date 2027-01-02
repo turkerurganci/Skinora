@@ -184,6 +184,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2027-01-02 (**T231 — iptal kilitlenmede baştan denenir (⚠ PARA), v3.103:** §4.6: kilitlenmede kaybeden iptal işlemi yeniden okur ve koşullarını yeniden sınar; §12.5: durum değiştiyse 409, üç deneme de düşerse 500 ve hiçbir şey yazılmaz; zamanlayıcı işleri iptal kesinleşince silinir.)
+
 2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.102:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi; okunamayan satıcı uyarısı eklendi.)
 
 2027-01-01 (**T229 — v3.101:** §9.1'e saklama satırı: 7 gün, silmeyi Loki yapar, elle silme ucu kapalı.)
@@ -376,7 +378,7 @@
 
 ## 07_API_DESIGN.md
 
-2027-01-02 (**T231 — aynı anda iptal ve kabul, v4.71:** §7.6 ve §7.7'ye 409 `TRANSACTION_CHANGED_CONCURRENTLY` eklendi; kaybeden taraf önceden 500 alıyordu. Yeni uç ve alan yok.)
+2027-01-02 (**T231 — aynı anda iptal ve kabul, v4.71:** §7.6 ve §7.7'ye 409 `TRANSACTION_CHANGED_CONCURRENTLY` eklendi; kaybeden taraf önceden 500 alıyordu. §7.7: iki tarafın aynı anda iptali ve kilitlenme de aynı kuraldadır. Yeni uç ve alan yok.)
 2027-01-01 (**T228 — (⚠ PARA), v4.70:** yeni hata kodu 503 `INVENTORY_INCOMPLETE` (§6.1, §7.2, §7.6a): Steam satıcının listesini eksik gönderdi.)
 
 2027-01-01 (**T229 (⚠ PARA görünürlüğü), v4.69:** §7.5 `cancelInfo`'ya `refundStatus` (`NOT_OPENED`, `PENDING`, `CONFIRMED`, `FAILED`); `paymentRefunded` ödemenin gelmiş olmasına değil iadenin kesinleşmesine bakar. İptal uçlarının cevabı değişmedi.)
