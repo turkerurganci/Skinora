@@ -1162,7 +1162,7 @@
           "body": "We may update this Agreement. The current text is published on this page and the date at the top changes. For a material change, you are asked to accept the new text at your next session. Changes apply to transactions started after they are published; an open transaction completes under the terms in force when it started."
         },
         "governingLaw": {
-          "heading": "Governing law and jurisdiction",
+          "heading": "{operatorMode, select, unnamed {Governing law} other {Governing law and jurisdiction}}",
           "body": "This Agreement is governed by the law of the Republic of Türkiye.{operatorMode, select, unnamed {} other { The courts and enforcement offices of {courtVenue} have jurisdiction over disputes arising from it.}} Users acting as consumers keep their right to apply to consumer arbitration committees within the monetary limits set by consumer law, and to consumer courts for disputes above those limits.\n\nBefore taking a dispute to court, please bring it to our support address ({supportEmail}); most problems are solved quickly from the transaction records."
         },
         "contact": {
@@ -1868,6 +1868,7 @@
         "WALLET_COOLDOWN_ACTIVE": "Your refund address was changed recently. Please wait for the cooldown to end.",
         "STEAM_ID_MISMATCH": "This transaction was created for a different Steam account.",
         "ALREADY_ACCEPTED": "This transaction has already been accepted.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "The transaction's status has changed. Refresh the page.",
         "INVALID_STATE_TRANSITION": "This transaction can no longer be accepted.",
         "BUYER_NOT_FOUND": "Your account could not be matched as the buyer. Please contact support.",
         "VALIDATION_ERROR": "The submitted data is invalid. Please check the address.",
@@ -2030,6 +2031,7 @@
       "cancelErrors": {
         "generic": "Could not cancel the transaction. Please try again.",
         "PAYMENT_ALREADY_SENT": "Payment has already been sent — this transaction can no longer be cancelled.",
+        "TRANSACTION_CHANGED_CONCURRENTLY": "The transaction's status has changed. Refresh the page.",
         "INVALID_STATE_TRANSITION": "This transaction can no longer be cancelled.",
         "NOT_A_PARTY": "You are not a party to this transaction.",
         "VALIDATION_ERROR": "The cancellation reason is invalid. Please provide more detail."
@@ -2935,6 +2937,12 @@
     "toDashboard": "Back to Dashboard",
     "toHome": "Back to Home",
     "toSupport": "Support"
+  },
+  "statusRefund": {
+    "NOT_OPENED": "Awaiting refund",
+    "PENDING": "Refund in progress",
+    "FAILED": "Refund under review",
+    "UNKNOWN": "Cancelled"
   },
   "statusRole": {
     "seller": {

@@ -142,9 +142,9 @@ public sealed class ShortPeriodJobTests
             new BackgroundJob(Guid.NewGuid().ToString(), Job.FromExpression<BlockingJob>(job => job.Run()), DateTime.UtcNow),
             new JobCancellationToken(false));
 
-    // Its own activator: AddHangfire in the web-host tests of this assembly
-    // replaces the process-wide JobActivator.Current with one bound to a host
-    // that may be disposed by the time a job here is created.
+    // Its own activator: without one the server takes the process-wide
+    // JobActivator.Current. The test hosts no longer write it (ParallelHostsTests),
+    // but a job here should not depend on that.
     private static BackgroundJobServerOptions ServerOptions(int workers) => new()
     {
         WorkerCount = workers,

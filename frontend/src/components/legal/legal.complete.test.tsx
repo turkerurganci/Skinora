@@ -62,6 +62,9 @@ describe("legal pages once the operator is known", () => {
     expect(document.getElementById("governingLaw")).toHaveTextContent(
       "İstanbul (Merkez) mahkemeleri ve icra daireleri yetkilidir",
     );
+    expect(document.querySelector("#governingLaw h2")).toHaveTextContent(
+      "Uygulanacak hukuk ve yetkili mahkeme",
+    );
     expect(main).not.toHaveTextContent(tr.legal.operator.pending);
     expect(screen.getByTestId("operator-mersisNo")).toHaveTextContent(FILLED.mersisNo);
     // T229 — the trial launch is an example only while the texts are a draft.

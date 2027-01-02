@@ -1,4 +1,4 @@
--- T229 - DEPLOY_RUNBOOK J.3 "30. gunun sonu kesintiye denk geldiyse". MONEY.
+-- T229 - DEPLOY_RUNBOOK V.2 "30. gunun sonu kesintiye denk geldiyse". MONEY.
 -- Puts ONE cancelled deposit address, closed (STOPPED) while money was on it,
 -- back under watch for three more days. Sends nothing: within a minute the
 -- network service watches the address again, finds the transfer, and the

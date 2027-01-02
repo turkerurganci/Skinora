@@ -230,6 +230,28 @@ describe("PAYMENT_RECEIVED row", () => {
     ).toBeVisible();
   });
 
+  it("says the transaction changed when the cancel lost a race (T231)", async () => {
+    const { ApiError } = await import("@/lib/api/client");
+    cancelTransaction.mockRejectedValue(
+      new ApiError(
+        { code: "TRANSACTION_CHANGED_CONCURRENTLY", message: "x", details: null },
+        "trace",
+        409,
+      ),
+    );
+    renderPanel(paymentReceived("seller"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Transaction" }));
+    fireEvent.change(await screen.findByRole("textbox"), {
+      target: { value: "I no longer want to sell this item." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: messages.cancelModal.confirm }));
+
+    expect(
+      await screen.findByText("The transaction's status has changed. Refresh the page."),
+    ).toBeVisible();
+  });
+
   it("asks the buyer to confirm before sending an irreversible receipt", async () => {
     confirmReceipt.mockResolvedValue({
       status: TransactionStatus.ITEM_DELIVERED,

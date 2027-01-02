@@ -121,6 +121,7 @@
 
 ## 04_UI_SPECS.md
 
+2027-01-02 (**T231 — iadenin gerçek hâli, v4.45:** §7.3 `CANCELLED_*` tablosundaki sabit "iade edildi" cümleleri `cancelInfo.refundStatus`'a uyar; C01'e `REFUNDED` rozetinin kuralı eklendi.)
 2027-01-01 (**T228 — v4.44:** satış açma 1. adımda eksik gelen envanter listesi iletisi.)
 
 2027-01-01 (**T227 — ülke engeli (⚠ GÜVENLİK), v4.43:** §6.2 sırasında engel Steam doğrulamasından sonradır (kod hep böyleydi, "auth sonucu fark etmez" yanlıştı) ve yönetici istisnadır; §6.4. v4.38–v4.42 pazar yeri kolundadır, burada atlandı.)
@@ -183,7 +184,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
-2027-01-02 (**T229 — yalancı alarmlar (⚠ PARA), v3.103:** §9.3 "İzleme verisi gelmiyorsa": veri gelmeyen servisin para kuralı son durumunda kalır, açık alarm "çözüldü" olmaz; yeni `monitoring-data-missing`. Doğrulama tur 1: kesintide küçülen pencereli değer ve Prometheus dönünce tek örnek de "düzeldi" sayılmaz; yeniden başlayan servis bilmediği değeri yayımlamaz; yeni `reconciliation-overdue`. Doğrulama tur 2: §9.3 "okunabiliyor" şartına sürecin yaşı eklendi, taşınan son cevap yeni alarm başlatmaz, ağın sağlık durumu yeniden başlatmada bilinmiyor sayılır; §3.3 geciken mutabakat alarmı 15 dakika bekler. §3.3: açılıştaki mutabakat turu henüz açılmamış servisi en çok 10 dakika bekler, aynı anda tek tur koşar. §4.4: telafi saati okuduktan sonra aşamaya giren işleme kesinti eklenmez.)
+2027-01-02 (**T229 — yalancı alarmlar (⚠ PARA), v3.104:** §9.3 "İzleme verisi gelmiyorsa": veri gelmeyen servisin para kuralı son durumunda kalır, açık alarm "çözüldü" olmaz; yeni `monitoring-data-missing`. Doğrulama tur 1: kesintide küçülen pencereli değer ve Prometheus dönünce tek örnek de "düzeldi" sayılmaz; yeniden başlayan servis bilmediği değeri yayımlamaz; yeni `reconciliation-overdue`. Doğrulama tur 2: §9.3 "okunabiliyor" şartına sürecin yaşı eklendi, taşınan son cevap yeni alarm başlatmaz, ağın sağlık durumu yeniden başlatmada bilinmiyor sayılır; §3.3 geciken mutabakat alarmı 15 dakika bekler. §3.3: açılıştaki mutabakat turu henüz açılmamış servisi en çok 10 dakika bekler, aynı anda tek tur koşar. §4.4: telafi saati okuduktan sonra aşamaya giren işleme kesinti eklenmez.)
+2027-01-02 (**T231 — iptal kilitlenmede baştan denenir (⚠ PARA), v3.103:** §4.6: kilitlenmede kaybeden iptal işlemi yeniden okur ve koşullarını yeniden sınar; §12.5: durum değiştiyse 409, üç deneme de düşerse 500 ve hiçbir şey yazılmaz; zamanlayıcı işleri iptal kesinleşince silinir.)
 
 2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.102:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi; okunamayan satıcı uyarısı eklendi.)
 
@@ -379,6 +381,7 @@
 
 2027-01-02 (**T229 — aynı anda iki yönetici, v4.72:** §9.9 AD9 ve §9.31 AD30/AD31 yeni hata 409 `SETTING_CHANGED_CONCURRENTLY`; önceden genel 500.)
 
+2027-01-02 (**T231 — aynı anda iptal ve kabul, v4.71:** §7.6 ve §7.7'ye 409 `TRANSACTION_CHANGED_CONCURRENTLY` eklendi; kaybeden taraf önceden 500 alıyordu. §7.7: iki tarafın aynı anda iptali ve kilitlenme de aynı kuraldadır. Yeni uç ve alan yok.)
 2027-01-01 (**T228 — (⚠ PARA), v4.70:** yeni hata kodu 503 `INVENTORY_INCOMPLETE` (§6.1, §7.2, §7.6a): Steam satıcının listesini eksik gönderdi.)
 
 2027-01-01 (**T229 (⚠ PARA görünürlüğü), v4.69:** §7.5 `cancelInfo`'ya `refundStatus` (`NOT_OPENED`, `PENDING`, `CONFIRMED`, `FAILED`); `paymentRefunded` ödemenin gelmiş olmasına değil iadenin kesinleşmesine bakar. İptal uçlarının cevabı değişmedi.)
@@ -559,6 +562,7 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2027-01-02 (**T231 — düzenli iş kaydı, v1.13:** §13.7 örneği statik `RecurringJob` yerine `IBackgroundJobScheduler` yolunu gösterir; kuyruk, saat ve statik sınıf kuralı yazıldı. Kod #485'te değişti.)
 2027-01-01 (**T226 — v1.12 (⚠ PARA):** §13.4 düzenli işin geri gelmesi, §13.5 iki kez çalışma kuralı; §13.6 kod ve kurallar bugünkü davranışa çevrildi: yeni süre = çözülme anı + saklanan kalan süre (eski metin donma süresini ekliyordu; T230 doğrulamasının notu); süre telafisi bekleyen işin kuralı. **Doğrulama tur 1:** §13.4 bekçi önce kendi kilidini alır, kalan sınır yazıldı; §13.5 iki kez çalışmanın ikinci yolu; süre başlatan yönetici ucunun kuralı.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v1.11:** #470: §9.3. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
@@ -588,6 +592,7 @@
 ## 11_IMPLEMENTATION_PLAN.md
 
 2027-01-02 (**T229 — `plan/11_F9.md` v1.50:** T173'te işletmeci bilgisinin dolu olması koşulu kalktı; şirket adı şimdilik yazılmaz (proje sahibi kararı 2026-12-31).)
+2027-01-02 (**T231 — `plan/11_F9.md` v1.51:** T175'in işletmeci bilgisi koşulu sahip kararına (2026-12-31) uyduruldu. v1.50 T229'un ikinci bölümünündür. Ana dosya değişmedi.)
 
 2026-12-28 (**pazar yeri belgeleri ile T172t'nin (#429) birleşmesi — v1.21; `plan/11_F10.md` v1.6, `plan/11_F9.md` v1.49 (⚠ PARA):** F10'un T172t koşulu karşılandı; T222'ye (14) imza öncesi TRON hataları (backlog `TronPreSignErrorsLookUnknown`), 15 kriter; T179 (11)'den gereksiz kalan backlog kapatma ibaresi çıktı; T178, T179, FK10-2 atıfları. İki dal `plan/11_F9.md` v1.48 numaralarını ayrı ayrı kullandı; aşağıda iki tarafın girdisi de durur.)
 

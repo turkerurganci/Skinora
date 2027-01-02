@@ -598,6 +598,29 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         }
     }
 
+    /// <summary>
+    /// T231 — money that arrived late or in the wrong amount is refunded by its own row.
+    /// That row, newer and final, says nothing about the refund of the accepted payment.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "NOT_OPENED")]
+    [InlineData(BlockchainTransactionStatus.FAILED, "FAILED")]
+    public async Task CancelInfo_Ignores_The_Refunds_Of_Other_Payments(
+        BlockchainTransactionStatus? refund, string refundStatus)
+    {
+        var transaction = await CreatePaidAndCancelledAsync(refund);
+        await AddConfirmedRefundAsync(
+            transaction.Id, netAmount: 40m, gasSnapshot: 1m, BlockchainTransactionType.LATE_PAYMENT_REFUND, minutesLater: 1);
+        await AddConfirmedRefundAsync(
+            transaction.Id, netAmount: 30m, gasSnapshot: 1m, BlockchainTransactionType.INCORRECT_AMOUNT_REFUND, minutesLater: 2);
+
+        var body = (await BuildSut().GetAsync(transaction.Id, _buyer.Id, BuyerSteamId, CancellationToken.None)).Body!;
+
+        Assert.Equal(refundStatus, body.CancelInfo!.RefundStatus);
+        Assert.False(body.CancelInfo!.PaymentRefunded);
+        Assert.Equal(refund is null ? null : "100.00", body.Refund?.NetRefundAmount);
+    }
+
     [Fact]
     public async Task CancelInfo_Says_Nothing_About_A_Refund_When_No_Payment_Was_Accepted()
     {
@@ -633,14 +656,20 @@ public class TransactionDetailServiceTests : IntegrationTestBase
         return transaction;
     }
 
-    private async Task AddConfirmedRefundAsync(Guid transactionId, decimal netAmount, decimal gasSnapshot)
+    private async Task AddConfirmedRefundAsync(
+        Guid transactionId,
+        decimal netAmount,
+        decimal gasSnapshot,
+        BlockchainTransactionType type = BlockchainTransactionType.BUYER_REFUND,
+        int minutesLater = 0)
     {
+        var at = _clock.GetUtcNow().UtcDateTime.AddMinutes(minutesLater);
         Context.Set<BlockchainTransaction>().Add(new BlockchainTransaction
         {
             Id = Guid.NewGuid(),
             TransactionId = transactionId,
-            Type = BlockchainTransactionType.BUYER_REFUND,
-            TxHash = "0xRefundConfirmed",
+            Type = type,
+            TxHash = type == BlockchainTransactionType.BUYER_REFUND ? "0xRefundConfirmed" : $"0x{type}",
             FromAddress = "THotWallet0000000000000000000000000",
             ToAddress = ValidWallet,
             Amount = netAmount,
@@ -650,8 +679,8 @@ public class TransactionDetailServiceTests : IntegrationTestBase
             BlockNumber = 1_500_000L,
             ConfirmationCount = 20,
             RetryCount = 0,
-            CreatedAt = _clock.GetUtcNow().UtcDateTime,
-            ConfirmedAt = _clock.GetUtcNow().UtcDateTime,
+            CreatedAt = at,
+            ConfirmedAt = at,
         });
         await Context.SaveChangesAsync();
     }

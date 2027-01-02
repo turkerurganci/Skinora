@@ -54,6 +54,18 @@ public interface ITimeoutSchedulingService
         Guid transactionId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// T231 — the entity half of <see cref="CancelTimeoutJobsAsync"/>: nulls the job ids
+    /// on the tracked entity and returns them. The jobs still run; the caller passes each
+    /// to <see cref="DeleteTimeoutJob"/> once its own commit is through, so a caller that
+    /// loses the row leaves the payment window guarded.
+    /// </summary>
+    Task<string[]> DetachTimeoutJobsAsync(
+        Guid transactionId, CancellationToken cancellationToken);
+
+    /// <summary>Deletes one job returned by <see cref="DetachTimeoutJobsAsync"/>. Tolerates a job that is already gone.</summary>
+    void DeleteTimeoutJob(string jobId);
+
+    /// <summary>
     /// Reschedules the payment timeout + warning using
     /// <c>TimeoutRemainingSeconds</c> as the authoritative remainder (05 §4.4 +
     /// 06 §8.1). Used by freeze-resume (T50) and by restart recovery to

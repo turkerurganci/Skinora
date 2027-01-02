@@ -1454,6 +1454,7 @@ describe('journal behind chain — signing stops (bulgu 5, yönetici kararı)', 
   it('after a start the alarm count is unknown until the lists are complete; a stopped account counts at once', async () => {
     chain.foreignSend(DEPOSIT.address);
     const { service } = build();
+    expect(JOURNAL_LIST_SETTLE_MS).toBe(10 * 60 * 1000); // runbook §P.4
     const behind = () => service.journalAlarmCount(service.journalBehindChain());
     const ahead = () => service.journalAlarmCount(service.acknowledgementsAheadOfChain());
     clock += JOURNAL_LIST_SETTLE_MS;

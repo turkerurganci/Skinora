@@ -507,6 +507,11 @@ public class NetworkChoiceLifecycleTests : IntegrationTestBase
             => Task.FromResult(new TimeoutJobIds("p", "w"));
         public Task CancelTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
             => Task.CompletedTask;
+        public Task<string[]> DetachTimeoutJobsAsync(Guid transactionId, CancellationToken cancellationToken)
+            => Task.FromResult<string[]>([]);
+        public void DeleteTimeoutJob(string jobId)
+        {
+        }
         public Task<TimeoutJobIds> ReschedulePaymentTimeoutAsync(
             Guid transactionId, TimeSpan remaining, DateTime newPaymentDeadlineUtc, CancellationToken cancellationToken)
             => Task.FromResult(new TimeoutJobIds("p", "w"));

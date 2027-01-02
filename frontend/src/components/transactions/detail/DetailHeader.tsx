@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { StatusBadge, type ExtendedStatus } from "@/components/common";
+import { StatusBadge, type BadgeRefundStatus, type ExtendedStatus } from "@/components/common";
 import { CopyButton } from "@/components/common";
 import type { ViewerRole } from "@/lib/transactions/roleStatus";
 
@@ -10,6 +10,8 @@ export interface DetailHeaderProps {
   itemName?: string | null;
   /** Role-aware badge label ("Ödemeni bekliyor" rather than the raw stage). */
   role?: ViewerRole | null;
+  /** T231 — what the badge of a REFUNDED transaction may claim. */
+  refundStatus?: BadgeRefundStatus;
 }
 
 /**
@@ -17,7 +19,7 @@ export interface DetailHeaderProps {
  * the short id sits under it with a copy button (support and dispute lookups
  * still need it), and the status badge speaks to the viewer's role.
  */
-export function DetailHeader({ id, status, itemName, role }: DetailHeaderProps) {
+export function DetailHeader({ id, status, itemName, role, refundStatus }: DetailHeaderProps) {
   const t = useTranslations("transactionDetail.header");
   const shortId = id.slice(0, 8);
   return (
@@ -39,7 +41,12 @@ export function DetailHeader({ id, status, itemName, role }: DetailHeaderProps) 
           )}
         </p>
       </div>
-      <StatusBadge status={status} role={role ?? null} testId="tx-status-badge" />
+      <StatusBadge
+        status={status}
+        role={role ?? null}
+        refundStatus={refundStatus}
+        testId="tx-status-badge"
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # T229B — Yalancı alarmlar (⚠ PARA görünürlüğü)
 
-**Faz:** F9 (P2P kolu) · **Durum:** doğrulama tur 1 ✗ FAIL (bulgu 1, S1), tur 2 ✗ FAIL (bulgu 1–3, S2); düzeltmeler bitti, yeniden doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T229-alarm-yalanci` · **Taban:** `feature/p2p-canli` (`ab2a9c8c`, T226 birleşti) · **Backlog:** `GrafanaSqliteLockFalseMoneyAlert`, `StackStartReconciliationBeforePaymentServices`
+**Faz:** F9 (P2P kolu) · **Durum:** doğrulama tur 1 ✗ FAIL (bulgu 1, S1), tur 2 ✗ FAIL (bulgu 1–3, S2); tur 3 ✓ PASS (`df9d0a60`) · **Tarih:** 2027-01-02 · **Dal:** `task/T229-alarm-yalanci` · **Taban:** `feature/p2p-canli` (`ab2a9c8c`, T226 birleşti) · **Backlog:** `GrafanaSqliteLockFalseMoneyAlert`, `StackStartReconciliationBeforePaymentServices`
 
 T229'un öteki maddeleri ayrı daldadır (#483). Bu iş T229'un kalan iki maddesi, bir belge maddesi ve T226 doğrulamasının üç notudur.
 
@@ -269,3 +269,7 @@ Eşik, etiket ve başlık değişmedi. Bekleme süresi yalnız `reconciliation-o
 - Çalışma kopyası temiz başladı; main'e, sunucuya ve deneme yayınına bağlanılmadı.
 - Yeni paket, migration ve ortam değişkeni yok. Dışarı giden isteklerin biçimi değişmedi.
 - Alarm kuralları değişti: kurulumda Grafana'nın kuralları yeniden okuması gerekir (DEPLOY_RUNBOOK §K).
+
+## Tur 3 sonrası (taban birleşmesiyle aynı commit)
+
+Tur 3'ün altı küçük notundan üçü runbook'ta yazıldı (not 1, 3, 6), günlük listesinin 10 dakikalık beklemesi testte sabitlendi (not 4), ikisi backlog'a girdi (not 2 `CrashLoopHasNoNamedAlarm`, not 5 `EthereumWaitMetricWiringUntested`). Üretim kodu ve alarm kuralları tur 3'ten sonra değişmedi.

@@ -100,19 +100,30 @@ public sealed class TimeoutSchedulingService : ITimeoutSchedulingService
     public async Task CancelTimeoutJobsAsync(
         Guid transactionId, CancellationToken cancellationToken)
     {
+        foreach (var jobId in await DetachTimeoutJobsAsync(transactionId, cancellationToken))
+            DeleteTimeoutJob(jobId);
+    }
+
+    public async Task<string[]> DetachTimeoutJobsAsync(
+        Guid transactionId, CancellationToken cancellationToken)
+    {
         var transaction = await LoadAsync(transactionId, cancellationToken);
+        var jobIds = new List<string>(2);
         if (!string.IsNullOrEmpty(transaction.PaymentTimeoutJobId))
         {
-            _scheduler.Delete(transaction.PaymentTimeoutJobId);
+            jobIds.Add(transaction.PaymentTimeoutJobId);
             transaction.PaymentTimeoutJobId = null;
         }
         if (!string.IsNullOrEmpty(transaction.TimeoutWarningJobId))
         {
-            _scheduler.Delete(transaction.TimeoutWarningJobId);
+            jobIds.Add(transaction.TimeoutWarningJobId);
             transaction.TimeoutWarningJobId = null;
             transaction.TimeoutWarningSentAt = null;
         }
+        return [.. jobIds];
     }
+
+    public void DeleteTimeoutJob(string jobId) => _scheduler.Delete(jobId);
 
     public async Task<TimeoutJobIds> ReschedulePaymentTimeoutAsync(
         Guid transactionId,
