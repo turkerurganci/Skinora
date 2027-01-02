@@ -1,6 +1,6 @@
 # Skinora — Coding Guidelines
 
-**Versiyon: v1.13** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-02 — T231: §13.7 düzenli iş örneği `IBackgroundJobScheduler` yolunu gösterir. 2027-01-01 — T226 (⚠ PARA): §13.4–§13.5 düzenli işlerin bekçisi, §13.6 süre dondurma ve çözme bugünkü kurala çevrildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
+**Versiyon: v1.14** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `04_UI_SPECS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `06_DATA_MODEL.md`, `07_API_DESIGN.md`, `08_INTEGRATION_SPEC.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-02 — T232 (⚠ PARA yolu): §13.3 job temizliğinin sırası. 2027-01-02 — T231: §13.7 düzenli iş örneği `IBackgroundJobScheduler` yolunu gösterir. 2027-01-01 — T226 (⚠ PARA): §13.4–§13.5 düzenli işlerin bekçisi, §13.6 süre dondurma ve çözme bugünkü kurala çevrildi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#09_coding_guidelinesmd)
 
 > **Amaç:** Bu doküman, projede kod üretirken ve mevcut kodu değiştirirken uyulması gereken teknik geliştirme kurallarını tanımlar.
 >
@@ -1403,14 +1403,20 @@ public class ItemEscrowedTimeoutHandler
 > - Timeout/warning job handler'ları çalışırken **mutlaka** transaction'ın güncel state'ini doğrulamalıdır (§13.3 devamındaki "Job handler state doğrulama" kuralına bak).
 > - Reconciliation: periyodik olarak entity'deki jobId ile Hangfire'daki gerçek job durumu karşılaştırılarak orphan job'lar temizlenmelidir.
 
-**İptal durumunda job temizliği:**
+**Geçişte job temizliği (T232):** ödeme aşaması bitince (ödeme kabulü ya da iptal) her iki job da temizlenir. Sıra değişmez:
 ```csharp
-// State geçişi iptal'e veya tamamlanma'ya olduğunda — her iki job da temizlenir
-if (transaction.PaymentTimeoutJobId != null)
-    BackgroundJob.Delete(transaction.PaymentTimeoutJobId);
-if (transaction.TimeoutWarningJobId != null)
-    BackgroundJob.Delete(transaction.TimeoutWarningJobId);
+// 1. Kimlikler geçişten ÖNCE alınır: durum makinesi çıkışta uyarı job'ının kimliğini boşaltır
+var endedJobs = await _scheduling.DetachTimeoutJobsAsync(transaction.Id, ct);
+machine.Fire(trigger);
+
+// 2. Kayıt kesinleşir
+await _db.SaveChangesAsync(ct);
+
+// 3. Job'lar ancak SONRA silinir; hata günlüğe yazılır, geçişi düşürmez
+_scheduling.DeleteEndedJobs(transaction.Id, endedJobs, _logger);
 ```
+
+Kaydı başka bir sınıf kesinleştiriyorsa kimlikler ona döndürülür ve silmeyi o yapar (ödeme kabulü: `PaymentOutcomeProcessor`).
 
 **Job handler state doğrulama (zorunlu):**
 

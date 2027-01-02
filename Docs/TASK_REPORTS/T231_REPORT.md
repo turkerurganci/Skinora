@@ -142,7 +142,7 @@ Doğrulama tur 1 KALDI dedi (`T231_RAPORU-1`). B1 `3343c75e` ile kapandı; geris
 
 **Ödeme tam o anda gelirse:** iki tarafın iptali de geçmez, 409 döner. Alıcı yeniden denerse 422 `PAYMENT_ALREADY_SENT` alır. Satıcı yeniden iptal ederse iade bir kez istenir. Satıcının eski kararı kendiliğinden uygulanmaz: ödemeden sonraki iptal satıcıya teslim etmeme yaptırımı da yazar, kararı yeni durumu görerek vermelidir.
 
-**Yolda bulunan ve düzelen kusur:** ödeme süresi uyarısının işi iptalde hiç silinmiyordu. İşlem "satıcı onayladı" durumundan çıkarken işin kimliği boşaltılıyordu, silme ondan sonra geliyordu. Kimlik artık geçişten önce alınıyor. Zararı yoktu: iş işlemi iptal edilmiş bulup bir şey yapmıyordu.
+**Yolda bulunan ve düzelen kusur:** ödeme süresi uyarısının işi iptalde hiç silinmiyordu. İşlem "satıcı onayladı" durumundan çıkarken işin kimliği boşaltılıyordu, silme ondan sonra geliyordu. Kimlik artık geçişten önce alınıyor. Zararı yoktu: iş işlemi iptal edilmiş bulup bir şey yapmıyordu. **Düzeltme (T232):** bu yalnız iptal için doğrudur. Aynı kusur ödeme kabulünde zararlıydı: kalan iş satıcıya teslim uyarısını saatler önce gönderiyor, zamanı gelen uyarı hiç gitmiyordu. T232'de düzeldi ([`T232_REPORT.md`](T232_REPORT.md)).
 
 ### Serbest yarış
 
@@ -196,7 +196,7 @@ Eski serviste K'nin 13 düşüşünden 12'si sahte zamanlayıcı eski çağrıy�
 
 ### Kalanlar
 
-- Yönetici iptali, bekletmeden iptal ve ödemenin kabulü işleri hâlâ kayıttan önce siler; kapsam dışı, backlog `AdminCancelDeletesJobsBeforeSave` (⚪).
+- Yönetici iptali, bekletmeden iptal ve ödemenin kabulü işleri hâlâ kayıttan önce siler; kapsam dışı, backlog `AdminCancelDeletesJobsBeforeSave` (⚪). **T232'de düzeldi.**
 - Aynı kişinin iki ayrı işleminin aynı anda iptali kullanıcı satırında çakışırsa hata görünür kalır (500, hiçbir şey yazılmaz); eskiden de böyleydi. Koddan okundu, koşulmadı.
 
 ## Bilinen sınırlar

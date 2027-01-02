@@ -184,6 +184,8 @@
 
 ## 05_TECHNICAL_ARCHITECTURE.md
 
+2027-01-02 (**T232 — ödemeden sonra kalan uyarı işi (⚠ PARA yolu), v3.105:** §4.4 "Eski job iptali": kimlikler geçişten önce alınır, job'lar kayıt kesinleşince silinir; ödeme aşamasının uyarı job'ı teslim uyarısı göndermez. v3.104, açık duran #484'ündür.)
+
 2027-01-02 (**T231 — iptal kilitlenmede baştan denenir (⚠ PARA), v3.103:** §4.6: kilitlenmede kaybeden iptal işlemi yeniden okur ve koşullarını yeniden sınar; §12.5: durum değiştiyse 409, üç deneme de düşerse 500 ve hiçbir şey yazılmaz; zamanlayıcı işleri iptal kesinleşince silinir.)
 
 2027-01-01 (**T228 — envanter okuma ve T227 notları (⚠ PARA), v3.102:** §4.6: kilit yalnız ilgili hesapları tutar, iptal baştan koşmaz, olay kaydedilen alıcıyı taşır; §6.1: giriş sürerken rolü alınan kişi ülke reddini alır; §6.2: yeni yetkinin ne zaman geçerli olduğu iki hâle ayrıldı, yönetici bildirimlerinin alıcısı eklendi; karar tablosu 6. satırdaki eski paket adı düzeltildi; okunamayan satıcı uyarısı eklendi.)
@@ -559,6 +561,7 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2027-01-02 (**T232 — job temizliğinin sırası (⚠ PARA yolu), v1.14:** §13.3 örneği job'ları geçişten sonra ve kayıttan bağımsız siliyordu; doğru sıra yazıldı.)
 2027-01-02 (**T231 — düzenli iş kaydı, v1.13:** §13.7 örneği statik `RecurringJob` yerine `IBackgroundJobScheduler` yolunu gösterir; kuyruk, saat ve statik sınıf kuralı yazıldı. Kod #485'te değişti.)
 2027-01-01 (**T226 — v1.12 (⚠ PARA):** §13.4 düzenli işin geri gelmesi, §13.5 iki kez çalışma kuralı; §13.6 kod ve kurallar bugünkü davranışa çevrildi: yeni süre = çözülme anı + saklanan kalan süre (eski metin donma süresini ekliyordu; T230 doğrulamasının notu); süre telafisi bekleyen işin kuralı. **Doğrulama tur 1:** §13.4 bekçi önce kendi kilidini alır, kalan sınır yazıldı; §13.5 iki kez çalışmanın ikinci yolu; süre başlatan yönetici ucunun kuralı.)
 
