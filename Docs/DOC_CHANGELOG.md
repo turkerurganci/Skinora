@@ -306,6 +306,8 @@
 
 ## 06_DATA_MODEL.md
 
+2027-01-02 (**T232 — uyarı alanının iki aşaması, v6.80:** §3.5 `TimeoutWarningSentAt` teslim aşamasında da dolar ve freeze resume onu sıfırlamaz; metin bugünkü davranışa çevrildi, 09 §13.3 aynı. Şema değişmedi.)
+
 2027-01-01 (**T228 — v6.79:** `DeliveryUnreadableAlertedAt` ve gerekçe kodları okunamayan satıcıyı da kapsar. Şema ve geçiş değişmedi.)
 
 2027-01-01 (**T227 — (⚠ GÜVENLİK), v6.78:** §2.19 `AuditAction` += `ADMIN_LOGIN_GEO_EXEMPTED` (42 değer); §2.13 `PAYMENT_REFUNDED` iade açılınca gider. Şema ve geçiş değişmedi.)

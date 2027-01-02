@@ -1,6 +1,6 @@
 # T232 — Ödemeden sonra kalan süre uyarısı işi (⚠ PARA yolu)
 
-**Durum:** ⏳ Yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** #489 · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
+**Durum:** ⏳ Doğrulama tur 1 ✗ FAIL (B1 kırık test, B2 eksik metin); düzeltildi, yeniden doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** #489 · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
 
 **Kusur (T231 doğrulaması, B1):** ödeme kabul edilince, alıcıyı uyaran iş zamanlayıcıda kalıyordu. Durum makinesi aşamadan çıkarken işin kimliğini boşaltıyor, silme ondan sonra geliyordu. Kalan iş satıcıya teslim uyarısını saatler önce gönderiyor ve "uyarıldı" damgasını basıyordu; zamanı gelen uyarı hiç gitmiyordu.
 
@@ -29,7 +29,7 @@
 
 - Durum makinesinin boşalttığı alanlar: uyarı işinin kimliği, uyarı damgası, dondurma alanları. Geçişten sonra okuyan başka yer bulunmadı.
 - **Başka kusur, backlog ⚪ `FreezeDeletesJobsBeforeSave`:** dondurma ve devam ettirme işleri çağıranın kaydından önce siler ya da kurar. Kimliği doğru okurlar.
-- **Başka kusur, backlog ⚪ `FailedDeliveryWarningStopsTheScan`:** bir teslim uyarısının kaydı düşerse o taramadaki sonrakiler de düşer; 30 saniye sonraki tarama toparlar.
+- **Başka kusur, `FailedDeliveryWarningStopsTheScan`:** bir teslim uyarısının kaydı düşerse o taramadaki sonraki uyarılar ve süre iptalleri de düşer. Doğrulama ölçtü, tur 1 sonrasında düzeltildi (aşağıda).
 - **Zararsız:** ödeme süresi dolunca ve itiraz iadesinde kalan iş, işlemi bitmiş bulur ve bir şey yapmaz.
 - Kullanıcı iptali (T231'de düzeldi) kendi kopyasını kullanıyor; kapsam dışı, dokunulmadı.
 
@@ -108,10 +108,18 @@ Silinen test yok.
 
 - Deneme yayınında ve gerçek takasta görülmedi.
 - Bu sürümden önce erken damgalanmış işlemler onarılmaz: satıra bakarak ayırt edilemez, o işlemlerde teslim uyarısı gitmez.
-- "Aynı sınıfın araması" bölümündeki iki backlog kusuru koddan okundu, koşulmadı.
+- Backlog'daki `FreezeDeletesJobsBeforeSave` koddan okundu, koşulmadı.
 
 **Sürümler:** 05 v3.105, 09 v1.14. 07'nin sözleşmesi değişmedi. Plan satırı yok: bu kolun T223 ve sonrası görevlerinin plan belgesinde satırı yok, kayıt durum tablosunda.
 
 **Dış varsayım:** yok. **Gerçek uç:** yok.
 
 **CI sonrası (koşu 53264663633):** `NetworkContractTests`in üç testi düştü: sahte tutar servisi (`Mock.Of`) yeni `PaymentDecision` için boş değer döndürüyordu. Sahte servis artık "karar yok" cevabı verir; iki sınıf yerelde 28 / 28. Üretim kodu değişmedi.
+
+## Tur 1 düzeltmeleri
+
+- **B1 (kırık test):** yukarıdaki "CI sonrası" notu. Neden: aramada dönüş türü değişen `IAmountValidationService`'i taklit eden testler aranmamıştı.
+- **B2 (⚠ PARA yolu, kod):** metin yerine davranış düzeltildi. Düşen teslim uyarısından sonra `DeadlineScannerJob` izlenenleri temizler; uyarılar artık süresi dolan satırlar okunmadan **önce** gönderilir, böylece temizlik o satırları düşürmez. Yeni test gerçek uyarı servisiyle bir satırı kayıttan hemen önce değiştirir: öteki uyarı gider, süresi dolan işlem aynı turda iptal edilir. İki bozma da kırmızı: temizlik yok; uyarılar satırlar okunduktan sonra.
+- **Not 3:** backlog satırına satıcının hazır bildirimi eklendi. **Not 5:** eski iş metni üretimdeki gerçek biçimiyle sınanıyor (`System.Guid, mscorlib`). **Belgeler:** 06 §3.5 (v6.80) ve 09 §13.3, `TimeoutWarningSentAt`'in teslim aşamasında da kullanıldığını ve devam ettirmede sıfırlanmadığını yazıyor.
+- **Dokunulmadı:** not 1 (`ChangeTracker.Clear`'ın testi; üretimde bu redde giden yol yok), not 2 (çağıranı kalmayan `CancelTimeoutJobsAsync`), not 4 (itirazdan kalan zararsız işler).
+- **Koşular:** `PaymentPhaseJobsTests` 21 / 21, `DeadlineScannerJobTests` + `WarningDispatcherTests` 36 / 36; biçim temiz. Kalanı CI'da.

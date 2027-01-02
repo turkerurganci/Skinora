@@ -1,6 +1,6 @@
 # Skinora — Data Model
 
-**Versiyon: v6.79** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-01 — T228: `DeliveryUnreadableAlertedAt` okunamayan satıcıyı da kapsar. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
+**Versiyon: v6.80** | **Bağımlılıklar:** `02_PRODUCT_REQUIREMENTS.md`, `03_USER_FLOWS.md`, `05_TECHNICAL_ARCHITECTURE.md`, `09_CODING_GUIDELINES.md`, `10_MVP_SCOPE.md` | **Son güncelleme:** 2027-01-02 — T232: §3.5 `TimeoutWarningSentAt` iki aşamada da kullanılır. Şema değişmedi. 2027-01-01 — T228: `DeliveryUnreadableAlertedAt` okunamayan satıcıyı da kapsar. Şema değişmedi. · Değişiklik geçmişi: [DOC_CHANGELOG.md](DOC_CHANGELOG.md#06_data_modelmd)
 
 > **v6.0 (T115, 2026-08-08):** P2P geçişi — item custody kaldırıldı, `TransactionStatus` yeniden tanımlandı, teslimat doğrulama alanları eklendi, `TradeOffer`/`PlatformSteamBot`/`BotRecoveryItem` entity'leri kaldırıldı.
 
@@ -797,7 +797,7 @@ Kullanıcının bildirim kanalı tercihleri ve dış hesap bağlantıları.
 > **Emergency hold ve timeout freeze ilişkisi (05 §4.5):** Emergency hold, timeout freeze mekanizmasının özel bir türüdür. Hold uygulandığında `TimeoutFreezeReason = EMERGENCY_HOLD` set edilir ve standart freeze akışı işler (timeout durur, `TimeoutRemainingSeconds` kaydedilir). Ek olarak `IsOnHold = true` flag'i state machine guard'ını ve kullanıcı aksiyonlarını engeller — bu, sıradan freeze'in yapmadığı ek katmandır. İşlem hold'dan önce donmuşsa `TimeoutFrozenAt` ve `TimeoutRemainingSeconds` korunur (T230). Hold kaldırıldığında `IsOnHold = false` yapılır ve standart freeze resume mekanizması devreye girer; aşamayı kapsayan bir kesinti ya da bakım sürüyorsa işlem çözülmez, `TimeoutFreezeReason` o nedene döner (T230). Ayrı Emergency Hold field'ları (`EmergencyHoldAt`, `EmergencyHoldReason`, `EmergencyHoldByAdminId`, `PreviousStatusBeforeHold`) admin audit ve operasyonel ihtiyaçlar için tutulur.
 | `PaymentTimeoutJobId` | string(50) | NULL | Hangfire ödeme timeout job ID'si — iptal/freeze'de silinir (09 §13.3) |
 | `TimeoutWarningJobId` | string(50) | NULL | Hangfire timeout uyarı job ID'si — **yalnızca SELLER_CONFIRMED (ödeme aşaması)** için geçerlidir. Diğer aşamalar poller ile çalışır, ayrı warning job kullanmaz. İptal/freeze'de silinir (09 §13.3) |
-| `TimeoutWarningSentAt` | datetime | NULL | Timeout uyarısı gönderildi mi — **yalnızca SELLER_CONFIRMED (ödeme aşaması)** için geçerlidir. Çift uyarı engeli (09 §13.3). **Reset kuralı:** SELLER_CONFIRMED'a her girişte (ilk giriş veya freeze resume sonrası) NULL'a resetlenir — önceki aşamadan kalma stale değer taşınmaz |
+| `TimeoutWarningSentAt` | datetime | NULL | O aşamanın timeout uyarısı gönderildi mi: SELLER_CONFIRMED'da alıcının ödeme uyarısı, PAYMENT_RECEIVED'da satıcının teslim uyarısı (05 §4.4). Çift uyarı engeli (09 §13.3). **Reset kuralı:** SELLER_CONFIRMED'a girişte ve çıkışta NULL olur; freeze resume resetlemez, ikinci uyarı gitmez |
 | **İptal** | | | |
 | `CancelledBy` | int | NULL | Enum: CancelledByType |
 | `CancelReason` | string(500) | NULL | İptal sebebi (zorunlu) |
@@ -917,7 +917,7 @@ Kullanıcının bildirim kanalı tercihleri ve dış hesap bağlantıları.
 >
 >   **Teslimat aşaması istisnası (v3.0):** `DeliveryDeadline` dolduğunda poller doğrudan timeout tetiklemez; önce bir teslimat doğrulama turu çalıştırır (02 §9.2). Kanıt bulunursa geçiş `deliver_item`'a döner ve iptal uygulanmaz. Bu, satıcı item'ı göndermiş olmasına rağmen alıcı onay vermediğinde haksız iadeyi önler (05 §4.4).
 >
->   **Warning field reset kuralı:** `TimeoutWarningJobId` ve `TimeoutWarningSentAt` yalnızca SELLER_CONFIRMED aşamasında anlamlıdır. State geçişlerinde bu alanların davranışı: (1) SELLER_CONFIRMED'a girişte her ikisi de initialize edilir (job schedule, SentAt = NULL), (2) SELLER_CONFIRMED'dan çıkışta (PAYMENT_RECEIVED veya CANCELLED_*) job iptal edilir ve her iki alan NULL'a döner, (3) freeze resume sonrası yeni job schedule edilir ve SentAt NULL'a resetlenir. Diğer state'lerde bu alanlar NULL olmalıdır — state→deadline matrisindeki Hangfire Job sütunu bunu yansıtır.
+>   **Warning field reset kuralı:** `TimeoutWarningJobId` yalnızca SELLER_CONFIRMED aşamasında anlamlıdır; `TimeoutWarningSentAt` teslim aşamasında da kullanılır (yukarıda). State geçişlerinde bu alanların davranışı: (1) SELLER_CONFIRMED'a girişte her ikisi de initialize edilir (job schedule, SentAt = NULL), (2) SELLER_CONFIRMED'dan çıkışta (PAYMENT_RECEIVED veya CANCELLED_*) job iptal edilir ve her iki alan NULL'a döner, (3) freeze resume sonrası uyarı henüz gitmediyse yeni job schedule edilir; SentAt değişmez. Diğer state'lerde bu alanlar NULL olmalıdır — state→deadline matrisindeki Hangfire Job sütunu bunu yansıtır.
 >
 > Bu constraint'ler veri bütünlüğünü DB seviyesinde garanti eder — uygulama katmanı kontrolüne ek güvence sağlar.
 

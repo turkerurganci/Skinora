@@ -236,7 +236,7 @@ public sealed class PaymentPhaseJobsTests : PaymentOutcomeScenario
         {
             Assert.Equal(1, await ctx.Database.ExecuteSqlRawAsync(
                 "UPDATE [HangFire].[Job] SET InvocationData = {0}, Arguments = {1} WHERE Id = {2}",
-                """{"t":"Skinora.Transactions.Application.Timeouts.IWarningDispatcher, Skinora.Transactions","m":"DispatchWarningAsync","p":["System.Guid"]}""",
+                """{"t":"Skinora.Transactions.Application.Timeouts.IWarningDispatcher, Skinora.Transactions","m":"DispatchWarningAsync","p":["System.Guid, mscorlib"]}""",
                 $"""["\"{deposit.TransactionId:D}\""]""",
                 long.Parse(warning)));
         }

@@ -1440,7 +1440,7 @@ public async Task CheckPaymentTimeoutAsync(Guid transactionId)
 
 Bu pattern `SendTimeoutWarningAsync` için de geçerlidir — handler çalışırken transaction zaten tamamlanmış/iptal edilmişse veya freeze aktifse no-op döner. Ek olarak warning handler `TimeoutWarningSentAt != null` ise no-op döner (çift uyarı engeli). Warning başarıyla gönderildikten sonra `transaction.TimeoutWarningSentAt = DateTime.UtcNow` set edilir.
 
-> **Scope ve reset kuralı (06 §3.5):** `TimeoutWarningJobId` ve `TimeoutWarningSentAt` yalnızca ITEM_ESCROWED (ödeme aşaması) için geçerlidir — diğer aşamalar poller ile çalışır, ayrı warning job kullanmaz. ITEM_ESCROWED'a her girişte `TimeoutWarningSentAt = NULL` olarak başlar. ITEM_ESCROWED'dan çıkışta (PAYMENT_RECEIVED veya CANCELLED_*) job iptal edilir ve her iki alan NULL'a döner. Freeze resume sonrası yeni job schedule edilir ve SentAt NULL'a resetlenir.
+> **Scope ve reset kuralı (06 §3.5):** `TimeoutWarningJobId` yalnızca SELLER_CONFIRMED (ödeme aşaması) için geçerlidir — diğer aşamalar poller ile çalışır, ayrı warning job kullanmaz. SELLER_CONFIRMED'a her girişte `TimeoutWarningSentAt = NULL` olarak başlar. SELLER_CONFIRMED'dan çıkışta (PAYMENT_RECEIVED veya CANCELLED_*) job iptal edilir ve her iki alan NULL'a döner; PAYMENT_RECEIVED'da SentAt'i satıcının teslim uyarısı doldurur (05 §4.4). Freeze resume sonrası uyarı henüz gitmediyse yeni job schedule edilir; SentAt resetlenmez.
 
 ### 13.4 Outbox Dispatcher — Kendini Yenileyen İşler
 
