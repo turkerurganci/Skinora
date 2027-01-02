@@ -1,6 +1,6 @@
 # T230 — Kesinti ve bakım sırasında süreler adil işler (⚠ PARA)
 
-**Durum:** yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T230-kesintide-sureler` · **Taban:** `feature/p2p-canli` (`0120bbe7`) · **Backlog:** `TransactionEnteringFrozenPhaseKeepsRunning`, `AdminResumeReleasesDuringOutage`, `FrozenRemainderFollowsNextPhase`
+**Durum:** ✓ Tamamlandı (#477; bağımsız doğrulama tur 1 ✓ PASS) · **Tarih:** 2027-01-01 · **Dal:** `task/T230-kesintide-sureler` · **Taban:** `feature/p2p-canli` (`0120bbe7`) · **Backlog:** `TransactionEnteringFrozenPhaseKeepsRunning`, `AdminResumeReleasesDuringOutage`, `FrozenRemainderFollowsNextPhase`
 
 ## Sorun
 

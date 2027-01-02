@@ -1,6 +1,6 @@
 # T226 — Sessiz duruşlar: durunca toparlansın ya da alarm çalsın (⚠ PARA)
 
-**Faz:** F9 (P2P kolu) · **Durum:** doğrulama tur 1'in bulguları düzeltildi, yeniden doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T226-sessiz-duruslar` · **Taban:** `feature/p2p-canli` (`d9c0ca25`) · **Backlog:** `RecurringJobsHaveNoRescuer`, `PlatformLoginHasNoTimeout`, `TronWalletMismatchHasNoAlarm`, `LabelledCounterMissesFirstEvent`, `AlarmStateLostOnBackendRestart`, `FailedRecoveryPassIsForgotten`; T230 doğrulamasının S4-1…S4-6 notları
+**Faz:** F9 (P2P kolu) · **Durum:** ✓ Tamamlandı (#479; bağımsız doğrulama tur 1 ✗ FAIL, tur 2 ✓ PASS) · **Tarih:** 2027-01-01 · **Dal:** `task/T226-sessiz-duruslar` · **Taban:** `feature/p2p-canli` (`d9c0ca25`) · **Backlog:** `RecurringJobsHaveNoRescuer`, `PlatformLoginHasNoTimeout`, `TronWalletMismatchHasNoAlarm`, `LabelledCounterMissesFirstEvent`, `AlarmStateLostOnBackendRestart`, `FailedRecoveryPassIsForgotten`; T230 doğrulamasının S4-1…S4-6 notları
 
 ## Sorun
 

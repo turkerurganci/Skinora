@@ -1,6 +1,6 @@
 # T224 — Steam ve TRON servislerinde paket açıkları (⚠ PARA)
 
-**Durum:** yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T224-paket-aciklari` · **Taban:** `feature/p2p-canli` (`3565deda`) · **Backlog:** `sidecar-npm-audit`
+**Durum:** ✓ Tamamlandı (#478; bağımsız doğrulama tur 1 ✗ FAIL (yalnız belge), tur 2 ✓ PASS) · **Tarih:** 2027-01-01 · **Dal:** `task/T224-paket-aciklari` · **Taban:** `feature/p2p-canli` (`3565deda`) · **Backlog:** `sidecar-npm-audit`
 
 ## Sonuç
 

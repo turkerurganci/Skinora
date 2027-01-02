@@ -1,6 +1,6 @@
 # T229 — İşletme ayarları ve metinler (para kuralı değişmez)
 
-**Durum:** ⏳ Devam ediyor (yapım bitti, bağımsız doğrulama bekliyor; **madde 2 ve 3 kaldı**) · **Tarih:** 2027-01-01 · **Dal:** `task/T229-isletme-metinler` · **PR:** [#483](https://github.com/turkerurganci/Skinora/pull/483) · **Taban:** `feature/p2p-canli` (`58b7d1e5`)
+**Durum:** ✓ Tamamlandı (#483; bağımsız doğrulama tur 1 ✓ PASS; 2. ve 3. madde T229B'de, #484) · **Tarih:** 2027-01-01 · **Dal:** `task/T229-isletme-metinler` · **PR:** [#483](https://github.com/turkerurganci/Skinora/pull/483) · **Taban:** `feature/p2p-canli` (`58b7d1e5`)
 
 **Kalan:** Grafana'nın kendi hatasının para alarmı çalması (madde 2) ve açılışta ödeme servislerinden önce koşan mutabakat (madde 3) T226'nın (#479) üstüne kurulur. T226 bu iş biterken birleşmemişti; talimat gereği başlanmadı.
 

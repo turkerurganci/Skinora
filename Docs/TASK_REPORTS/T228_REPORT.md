@@ -1,6 +1,6 @@
 # T228 — Envanter okuma ve T227 doğrulama notları (⚠ PARA)
 
-**Durum:** yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T228-envanter-okuma` · **Taban:** `feature/p2p-canli` (`58b7d1e5`) · **Backlog:** `InventoryDescriptionOnlyOnEarlierPage`, `LaterPageZeroTotalEmptiesInventory`
+**Durum:** ✓ Tamamlandı (#482; bağımsız doğrulama tur 1 ✓ PASS) · **Tarih:** 2027-01-01 · **Dal:** `task/T228-envanter-okuma` · **Taban:** `feature/p2p-canli` (`58b7d1e5`) · **Backlog:** `InventoryDescriptionOnlyOnEarlierPage`, `LaterPageZeroTotalEmptiesInventory`
 
 ## Özet
 

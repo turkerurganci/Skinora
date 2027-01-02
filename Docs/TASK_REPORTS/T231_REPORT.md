@@ -1,6 +1,6 @@
 # T231 — P2P kolunun son notları (⚠ PARA testi)
 
-**Durum:** ⏳ Devam ediyor (yapım ve tur 1 düzeltmeleri bitti, yeniden doğrulama bekliyor) · **Tarih:** 2027-01-02 · **Dal:** `task/T231-son-notlar` · **PR:** #486 · **Taban:** `feature/p2p-canli` (`33fe2370`; T228 ve #485 dahil)
+**Durum:** ✓ Tamamlandı (#486; bağımsız doğrulama tur 1 ✗ FAIL, tur 2 ✓ PASS) · **Tarih:** 2027-01-02 · **Dal:** `task/T231-son-notlar` · **PR:** #486 · **Taban:** `feature/p2p-canli` (`33fe2370`; T228 ve #485 dahil)
 
 T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. Para gönderen kod değişmedi. Değişen üretim kodu: işlem sayfasının rozeti, bir hukuk başlığı, bir SQL dosyasının yazdığı açıklama metni, kabul ile iptal uçlarının çakışmadaki cevabı ve kullanıcı iptalinin yeniden denenmesi (⚠ PARA yolu: iade isteği iptalle birlikte yazılır; aşağıda "Tur 1 düzeltmeleri").
 

@@ -1,6 +1,6 @@
 # T232 — Ödemeden sonra kalan süre uyarısı işi (⚠ PARA yolu)
 
-**Durum:** ⏳ Doğrulama tur 1 ✗ FAIL (B1 kırık test, B2 eksik metin); düzeltildi, yeniden doğrulama bekliyor · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** #489 · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
+**Durum:** ✓ Tamamlandı (#489; bağımsız doğrulama tur 1 ✗ FAIL, tur 2 ✓ PASS) · **Tarih:** 2027-01-02 · **Dal:** `task/T232-kalan-uyari-isi` · **PR:** #489 · **Taban:** `feature/p2p-canli` (`aa9bfa7c`; #484 sonradan alındı, `b8bc0391`)
 
 **Kusur (T231 doğrulaması, B1):** ödeme kabul edilince, alıcıyı uyaran iş zamanlayıcıda kalıyordu. Durum makinesi aşamadan çıkarken işin kimliğini boşaltıyor, silme ondan sonra geliyordu. Kalan iş satıcıya teslim uyarısını saatler önce gönderiyor ve "uyarıldı" damgasını basıyordu; zamanı gelen uyarı hiç gitmiyordu.
 

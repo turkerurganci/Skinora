@@ -1,6 +1,6 @@
 # T227 — Hesap, yetki ve iade bildirimi (⚠ PARA ⚠ GÜVENLİK)
 
-**Durum:** yapım bitti, bağımsız doğrulama bekliyor · **Tarih:** 2027-01-01 · **Dal:** `task/T227-hesap-yetki-bildirim` · **Taban:** `feature/p2p-canli` (`3565deda`; sonra `d9c0ca25` birleştirildi) · **Backlog:** `RefundNoticeSentWhenRefundNotOpened`, `AccountClosingRacesWithPrivateSale`, `SuspendedAdminKeepsAdminEndpoints`, `RevokedAdminActsUntilTokenExpires`
+**Durum:** ✓ Tamamlandı (#480; bağımsız doğrulama tur 1 ✓ PASS) · **Tarih:** 2027-01-01 · **Dal:** `task/T227-hesap-yetki-bildirim` · **Taban:** `feature/p2p-canli` (`3565deda`; sonra `d9c0ca25` birleştirildi) · **Backlog:** `RefundNoticeSentWhenRefundNotOpened`, `AccountClosingRacesWithPrivateSale`, `SuspendedAdminKeepsAdminEndpoints`, `RevokedAdminActsUntilTokenExpires`
 
 ## Sorun
 
