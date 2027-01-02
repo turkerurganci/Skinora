@@ -557,6 +557,7 @@
 
 ## 09_CODING_GUIDELINES.md
 
+2027-01-02 (**T231 — düzenli iş kaydı, v1.13:** §13.7 örneği statik `RecurringJob` yerine `IBackgroundJobScheduler` yolunu gösterir; kuyruk, saat ve statik sınıf kuralı yazıldı. Kod #485'te değişti.)
 2027-01-01 (**T226 — v1.12 (⚠ PARA):** §13.4 düzenli işin geri gelmesi, §13.5 iki kez çalışma kuralı; §13.6 kod ve kurallar bugünkü davranışa çevrildi: yeni süre = çözülme anı + saklanan kalan süre (eski metin donma süresini ekliyordu; T230 doğrulamasının notu); süre telafisi bekleyen işin kuralı. **Doğrulama tur 1:** §13.4 bekçi önce kendi kilidini alır, kalan sınır yazıldı; §13.5 iki kez çalışmanın ikinci yolu; süre başlatan yönetici ucunun kuralı.)
 
 2027-01-01 (**P2P koluna ikinci kopya — v1.11:** #470: §9.3. Sürüm numarası ve metin pazar yeri kolundaki asıl işten; ayrıntılı geçmiş ve atlanan numaralar o koldadır.)
