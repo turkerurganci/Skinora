@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Hangfire;
+using Hangfire.Common;
 using Hangfire.Dashboard;
 using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Builder;
@@ -32,6 +33,8 @@ namespace Skinora.API.BackgroundJobs;
 /// </remarks>
 public static class HangfireModule
 {
+    private static readonly object JobFiltersSync = new();
+
     public static IServiceCollection AddHangfireModule(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -64,21 +67,7 @@ public static class HangfireModule
                 });
         });
 
-        // 09 §13.5 — every job retries up to N times by default. Job bodies
-        // must remain idempotent (09 §13.5 "Idempotent" rule). Hangfire ships
-        // with a default AutomaticRetryAttribute(Attempts = 10) already
-        // installed in GlobalJobFilters; we mutate the existing instance(s)
-        // rather than appending a second filter, so the platform retry policy
-        // is enforced consistently.
-        foreach (var attr in GlobalJobFilters.Filters
-                     .Select(f => f.Instance)
-                     .OfType<AutomaticRetryAttribute>())
-        {
-            attr.Attempts = hangfireOptions.DefaultRetryAttempts;
-        }
-
-        // T223 — a self-rescheduling job stays one chain across restarts.
-        JobChainFilter.Register();
+        InstallJobFilters(GlobalJobFilters.Filters, hangfireOptions.DefaultRetryAttempts);
 
         // 09 §13.5 "UTC" — Hangfire schedules and timestamps run in UTC.
         // BackgroundJob.Schedule(TimeSpan) and Cron expressions are interpreted
@@ -93,6 +82,37 @@ public static class HangfireModule
         services.AddScoped<IBackgroundJobScheduler, HangfireBackgroundJobScheduler>();
 
         return services;
+    }
+
+    /// <summary>The filters every job goes through; installing them again changes nothing.</summary>
+    /// <remarks>
+    /// Hangfire's collection is a plain list shared by the whole process: read while
+    /// another host adds to it, it throws. Each host passes here before it reads the
+    /// filters, and only the first one adds.
+    /// </remarks>
+    public static void InstallJobFilters(JobFilterCollection filters, int retryAttempts)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+
+        lock (JobFiltersSync)
+        {
+            // 09 §13.5 — every job retries up to N times by default. Job bodies
+            // must remain idempotent (09 §13.5 "Idempotent" rule). Hangfire ships
+            // with a default AutomaticRetryAttribute(Attempts = 10) already
+            // installed in GlobalJobFilters; we mutate the existing instance(s)
+            // rather than appending a second filter, so the platform retry policy
+            // is enforced consistently.
+            foreach (var attr in filters.Select(f => f.Instance).OfType<AutomaticRetryAttribute>())
+            {
+                attr.Attempts = retryAttempts;
+            }
+
+            // T223 — a self-rescheduling job stays one chain across restarts.
+            if (!filters.Any(f => f.Instance is JobChainFilter))
+            {
+                filters.Add(new JobChainFilter());
+            }
+        }
     }
 
     /// <summary>
