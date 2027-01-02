@@ -53,7 +53,7 @@ Akışlar: `sendTrx`, `delegateResource` ve `undelegateResource` (düz ve çok i
 
 ## Steam kanıtı
 
-**Sözleşme testi** aynı cevaplar ve aynı beklentilerle `HttpInventoryFetcher` üzerinden koşuyor (8/8). Sayfalama kuralı bilerek bozulunca 7'si kırmızıya döndü.
+**Sözleşme testi** aynı beklentilerle `HttpInventoryFetcher` üzerinden koşuyor (9/9: taşınan 8 test ve yeni bir test; bir örnek cevabın toplamı 2 yerine 3). Sayfalama kuralı bilerek bozulunca 7'si kırmızıya döndü.
 
 **İki okuyucu** eski ağaçta 16 durumda karşılaştırıldı. Sözleşme testinin durumları dahil 13'ü aynı. Üç uç durumda fark var; üretim zaten `HttpInventoryFetcher` kullandığı için bu iş hiçbirini değiştirmez:
 

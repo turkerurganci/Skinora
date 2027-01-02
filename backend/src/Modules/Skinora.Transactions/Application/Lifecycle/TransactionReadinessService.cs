@@ -132,6 +132,13 @@ public sealed class TransactionReadinessService : ITransactionReadinessService
                 TransactionErrorCodes.InventoryNotFound,
                 "The seller's Steam account has no CS2 inventory, so the item could not be verified (Steam 401).");
 
+        // T228 — the seller's list came back with items missing: undecided and
+        // retryable like Unavailable, with the real reason.
+        if (lookup.InventoryIncomplete)
+            return Failure(ConfirmReadyStatus.InventoryIncomplete,
+                TransactionErrorCodes.InventoryIncomplete,
+                "Steam sent an incomplete list of the seller's inventory, so the item could not be verified.");
+
         switch (lookup.Visibility)
         {
             // T121 — the three read outcomes are not interchangeable. Only a

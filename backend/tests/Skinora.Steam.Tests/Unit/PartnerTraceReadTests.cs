@@ -200,6 +200,7 @@ public sealed class PartnerTraceReadTests
     [InlineData(SteamSidecarStatus.InventoryPrivate)]
     [InlineData(SteamSidecarStatus.Unavailable)]
     [InlineData(SteamSidecarStatus.InventoryNotFound)]
+    [InlineData(SteamSidecarStatus.InventoryIncomplete)]
     public async Task Public_Search_On_An_Unread_Inventory_Is_Unreadable(SteamSidecarStatus status)
     {
         var client = new FakeClient { Public = new SteamSidecarInventoryResult(status, Inventory: null) };

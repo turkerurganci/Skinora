@@ -85,7 +85,7 @@
     <value>{ItemName} 交易的 {Amount} USDT 已退回您的钱包（已扣除退款的网络费 {GasFee} USDT）。</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
-    <value>付款已退款</value>
+    <value>正在退还您的付款</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
     <value>{ItemName} 交易的付款正在退回至 {RefundAddress}。网络手续费将从金额中扣除。</value>
@@ -113,6 +113,12 @@
   </data>
   <data name="ADMIN_ESCALATION_Body" xml:space="preserve">
     <value>交易 {TransactionId} 已升级处理。</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Title" xml:space="preserve">
+    <value>管理员：无法读取卖家库存</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Body" xml:space="preserve">
+    <value>交易 {TransactionId}：交付期限早已过去，但无法读取卖家的 Steam 库存，因此不知道物品是否已发送。买家的资金仍被保留，不会自动变动。请让卖家公开库存，并询问买家是否收到物品：如已收到，由买家在交易页面确认收货。在核实买家一侧之前不要退款（DEPLOY_RUNBOOK §I.6 第 7 条）。</value>
   </data>
   <data name="ADMIN_PAYMENT_FAILURE_Title" xml:space="preserve">
     <value>管理员：付款失败</value>

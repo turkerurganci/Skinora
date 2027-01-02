@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Skinora.Notifications.Application.Templates;
 using Skinora.Notifications.Resources;
 using Skinora.Shared.Enums;
 
@@ -42,7 +43,9 @@ public class NotificationTemplateParityTests
     public void EveryNotificationType_HasTitleAndBody_WithNoOrphans(string locale)
     {
         var expected = Enum.GetValues<NotificationType>()
-            .SelectMany(type => new[] { $"{type}_Title", $"{type}_Body" })
+            .Select(type => type.ToString())
+            .Concat(NotificationTemplateKeys.All)
+            .SelectMany(key => new[] { $"{key}_Title", $"{key}_Body" })
             .ToHashSet(StringComparer.Ordinal);
 
         var actual = KeysFor(locale);

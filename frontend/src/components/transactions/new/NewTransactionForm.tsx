@@ -481,6 +481,8 @@ export const POST_ERROR_CODES = new Set([
   // P2P-InventoryUnauthorizedMapping — Steam's 401: the account has no CS2
   // inventory. Permanent, so it must not borrow STEAM_UNAVAILABLE's "retry".
   "INVENTORY_NOT_FOUND",
+  // T228 — Steam leaves items out of this seller's list.
+  "INVENTORY_INCOMPLETE",
   "STEAM_UNAVAILABLE",
   // 08 §2.2a — the seller's own Steam trade restrictions. Their step-4 strings
   // shipped in all four locales with #319 but never reached a screen: the codes

@@ -34,19 +34,7 @@ public sealed class JobChainFilter : IClientFilter, IServerFilter
 
     public static readonly TimeSpan ClaimLockTimeout = TimeSpan.FromSeconds(1);
 
-    private static readonly object RegistrationSync = new();
-
     private readonly ILog _logger = LogProvider.GetLogger(typeof(JobChainFilter));
-
-    /// <summary>Adds the filter to Hangfire's global filters, once per process.</summary>
-    public static void Register()
-    {
-        lock (RegistrationSync)
-        {
-            if (!GlobalJobFilters.Filters.Any(f => f.Instance is JobChainFilter))
-                GlobalJobFilters.Filters.Add(new JobChainFilter());
-        }
-    }
 
     public static string ClaimLock(JobChain chain) => "skinora:job-chain-claim:" + chain.Name;
 

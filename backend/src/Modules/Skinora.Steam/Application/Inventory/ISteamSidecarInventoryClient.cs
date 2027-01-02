@@ -95,4 +95,11 @@ public enum SteamSidecarStatus
     /// condition; for delivery evidence it stays absence of information.
     /// </summary>
     InventoryNotFound,
+
+    /// <summary>
+    /// Steam answered, but with fewer items than it says the inventory holds
+    /// (sidecar 503 + <c>INVENTORY_INCOMPLETE</c>, T228). An unreadable inventory
+    /// everywhere; the reason is reported to the seller only.
+    /// </summary>
+    InventoryIncomplete,
 }

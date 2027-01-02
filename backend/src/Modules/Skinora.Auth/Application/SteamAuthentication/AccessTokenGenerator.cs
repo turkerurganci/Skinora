@@ -56,6 +56,6 @@ public sealed class AccessTokenGenerator : IAccessTokenGenerator
         };
 
         var token = _handler.CreateToken(descriptor);
-        return new GeneratedAccessToken(_handler.WriteToken(token), expires);
+        return new GeneratedAccessToken(_handler.WriteToken(token), expires, authority.Role);
     }
 }

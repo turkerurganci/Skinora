@@ -1,3 +1,4 @@
+using Skinora.Auth.Configuration;
 using Skinora.Users.Domain.Entities;
 
 namespace Skinora.Auth.Application.SteamAuthentication;
@@ -14,4 +15,8 @@ public interface IAccessTokenGenerator
         User user, CancellationToken cancellationToken);
 }
 
-public sealed record GeneratedAccessToken(string Token, DateTime ExpiresAt);
+/// <param name="Role">The role written into the token (<see cref="AuthRoles"/>).</param>
+public sealed record GeneratedAccessToken(string Token, DateTime ExpiresAt, string Role = AuthRoles.User)
+{
+    public bool IsAdmin => Role is AuthRoles.Admin or AuthRoles.SuperAdmin;
+}

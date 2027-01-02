@@ -85,7 +85,7 @@
     <value>{Amount} USDT for the {ItemName} transaction was refunded to your wallet (the {GasFee} USDT network fee of the refund was deducted).</value>
   </data>
   <data name="PAYMENT_REFUNDED_Title" xml:space="preserve">
-    <value>Payment refunded</value>
+    <value>Your payment is being refunded</value>
   </data>
   <data name="PAYMENT_REFUNDED_Body" xml:space="preserve">
     <value>Your payment for the {ItemName} transaction is being refunded to {RefundAddress}. The network fee is deducted from the amount.</value>
@@ -113,6 +113,12 @@
   </data>
   <data name="ADMIN_ESCALATION_Body" xml:space="preserve">
     <value>Transaction {TransactionId} was escalated.</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Title" xml:space="preserve">
+    <value>Admin: seller inventory cannot be read</value>
+  </data>
+  <data name="ADMIN_ESCALATION_DELIVERY_SELLER_UNREADABLE_Body" xml:space="preserve">
+    <value>Transaction {TransactionId}: the delivery deadline passed long ago, but the seller's Steam inventory cannot be read, so the platform cannot tell whether the item was sent. The buyer's money is on hold and nothing will move by itself. Ask the seller to make their inventory public, and ask the buyer whether the item arrived: if it did, the buyer presses "I Received It". Do not refund before checking the buyer's side (DEPLOY_RUNBOOK §I.6, step 7).</value>
   </data>
   <data name="ADMIN_PAYMENT_FAILURE_Title" xml:space="preserve">
     <value>Admin: payment failure</value>

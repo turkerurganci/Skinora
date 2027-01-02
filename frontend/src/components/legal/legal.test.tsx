@@ -9,10 +9,12 @@ import zh from "@/i18n/messages/zh.json";
 import {
   LEGAL_TEXT_DATE,
   OPERATOR_INFO,
+  LEGAL_TEXT_APPROVED,
   REQUIRED_OPERATOR_FIELDS,
   SUPPORT_EMAIL,
   isOperatorInfoComplete,
   operatorMessageValues,
+  operatorMode,
   type OperatorInfo,
 } from "@/lib/legal/operator";
 import { PRIVACY_SECTIONS, SUPPORT_SECTIONS, TERMS_SECTIONS } from "@/lib/legal/sections";
@@ -74,6 +76,17 @@ describe("operator record (single source)", () => {
     expect(isOperatorInfoComplete({ ...FILLED, courtVenue: "  " })).toBe(false);
     // MERSİS and KEP are optional (a sole trader has neither).
     expect(isOperatorInfoComplete({ ...FILLED, mersisNo: "", kepAddress: "" })).toBe(true);
+  });
+
+  it("the texts stay a DRAFT until the owner approves them (T229, DEPLOY_RUNBOOK §O.3)", () => {
+    expect(LEGAL_TEXT_APPROVED).toBe(false);
+    expect(operatorMode()).toBe("draft");
+  });
+
+  it("approved without company details → unnamed; filled details always name the operator", () => {
+    expect(operatorMode(OPERATOR_INFO, true)).toBe("unnamed");
+    expect(operatorMode(FILLED, true)).toBe("named");
+    expect(operatorMode(FILLED, false)).toBe("named");
   });
 
   it("empty fields become the pending marker, filled ones pass through", () => {

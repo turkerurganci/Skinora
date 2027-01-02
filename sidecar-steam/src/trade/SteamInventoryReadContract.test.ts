@@ -13,7 +13,8 @@ vi.mock('../logger.js', () => ({
 }));
 
 import { HttpInventoryFetcher } from './HttpInventoryFetcher.js';
-import { buildInventoryResponse } from './InventoryService.js';
+import { buildInventoryResponse, InventoryService } from './InventoryService.js';
+import { InMemoryInventoryCache } from '../cache/InventoryCache.js';
 
 /**
  * T125 — contract tests over the LIVE inventory pagination consumer
@@ -25,8 +26,8 @@ import { buildInventoryResponse } from './InventoryService.js';
  * the real termination rule.
  *
  * T224: until then these ran over the `steamcommunity` package, which
- * production had stopped using (F2). The package is gone; the staged Steam
- * answers and every expectation are unchanged.
+ * production had stopped using (F2). The package is gone; every earlier
+ * expectation is unchanged.
  *
  * Why it matters (T122 §4.2, finding B9): Steam omits `more_items` entirely on
  * the last page rather than sending `more_items: 0`. The reader terminates on
@@ -305,5 +306,208 @@ describe('market_tradable_restriction trap (T125 — T122-B8, runbook §6.1)', (
     expect(mapped.items[0]).not.toHaveProperty('market_tradable_restriction');
     expect(mapped.items[0]).not.toHaveProperty('marketTradableRestriction');
     expect(Object.keys(mapped.items[0])).not.toContain('market_marketable_restriction');
+  });
+});
+
+/**
+ * T228 (⚠ PARA) — what the backend hears when Steam's pages contradict each other.
+ * UNAVAILABLE is "not read"; PUBLIC with the item missing or locked is evidence.
+ */
+describe('a contradictory read is not read, and is not remembered (T228)', () => {
+  const first: InventoryPage = {
+    success: 1,
+    assets: [asset('1')],
+    descriptions: [description()],
+    more_items: 1,
+    last_assetid: '1',
+    total_inventory_count: 2,
+  };
+  const cases: Array<[string, InventoryPage[]]> = [
+    [
+      'a later page says total 0',
+      [first, { success: 1, assets: [], descriptions: [], total_inventory_count: 0 }],
+    ],
+    [
+      'the first page says total 0 and carries an item',
+      [
+        {
+          success: 1,
+          assets: [asset('1')],
+          descriptions: [description()],
+          total_inventory_count: 0,
+        },
+      ],
+    ],
+    [
+      'an item has no description on any page',
+      [
+        first,
+        { success: 1, assets: [asset('2', '999')], descriptions: [], total_inventory_count: 2 },
+      ],
+    ],
+  ];
+
+  it.each(cases)('%s', async (_name, pages) => {
+    const { fetchImpl } = steamServing(pages);
+    const cache = new InMemoryInventoryCache();
+    const before = { items: [], totalCount: 0, tradeableCount: 0 };
+    await cache.set(STEAM_ID, before);
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      cache,
+    ).getInventory(STEAM_ID, { refresh: true });
+
+    expect(result.visibility).toBe('UNAVAILABLE');
+    expect(await cache.get(STEAM_ID)).toBe(before);
+  });
+
+  it('an item described only on an earlier page is read with its name and trade state', async () => {
+    const { fetchImpl } = steamServing([
+      first,
+      { success: 1, assets: [asset('2')], descriptions: [], total_inventory_count: 2 },
+    ]);
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      new InMemoryInventoryCache(),
+    ).getInventory(STEAM_ID);
+
+    expect(result.visibility).toBe('PUBLIC');
+    if (result.visibility !== 'PUBLIC') return;
+    expect(result.inventory.tradeableCount).toBe(2);
+    expect(result.inventory.items.map((i) => i.marketHashName)).toEqual([
+      'AK-47 | Redline (Field-Tested)',
+      'AK-47 | Redline (Field-Tested)',
+    ]);
+  });
+});
+
+/**
+ * T228 (⚠ PARA) — the four answers that used to look like a complete or an
+ * empty inventory although they do not say so. Each must reach the backend as
+ * "not read" and leave the cache alone.
+ */
+describe('an answer that does not prove the whole list is not read (T228)', () => {
+  const cases: Array<[string, object[]]> = [
+    // The measured answer of ANOTHER context (730/16, runbook §9.2). On 730/2 an
+    // empty inventory says total 0; this body says nothing about the items.
+    ['success with neither a total nor an item list', [{ success: 1, rwgrsn: -2 }]],
+    ['an empty item list without a total', [{ success: 1, assets: [], descriptions: [] }]],
+    [
+      'items without a total on any page',
+      [{ success: 1, assets: [asset('1')], descriptions: [description()] }],
+    ],
+    [
+      'more pages announced without a cursor, total already reached',
+      [
+        {
+          success: 1,
+          assets: [asset('1')],
+          descriptions: [description()],
+          more_items: 1,
+          total_inventory_count: 1,
+        },
+      ],
+    ],
+    [
+      'the same item twice covers a missing one',
+      [
+        {
+          success: 1,
+          assets: [asset('1'), asset('2')],
+          descriptions: [description()],
+          more_items: 1,
+          last_assetid: '2',
+          total_inventory_count: 3,
+        },
+        {
+          success: 1,
+          assets: [asset('2')],
+          descriptions: [description()],
+          total_inventory_count: 3,
+        },
+      ],
+    ],
+    [
+      'the same item twice on one page',
+      [
+        {
+          success: 1,
+          assets: [asset('1'), asset('1')],
+          descriptions: [description()],
+          total_inventory_count: 1,
+        },
+      ],
+    ],
+  ];
+
+  it.each(cases)('%s', async (_name, pages) => {
+    const { fetchImpl } = steamServing(pages as InventoryPage[]);
+    const cache = new InMemoryInventoryCache();
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      cache,
+    ).getInventory(STEAM_ID, { refresh: true });
+
+    expect(result.visibility).toBe('UNAVAILABLE');
+    expect(await cache.get(STEAM_ID)).toBeNull();
+  });
+
+  it('a last page without a total keeps the total of the page before it', async () => {
+    const pages = [
+      {
+        success: 1,
+        assets: [asset('1')],
+        descriptions: [description()],
+        more_items: 1,
+        last_assetid: '1',
+        total_inventory_count: 2,
+      },
+      { success: 1, assets: [asset('2')], descriptions: [description()] },
+    ];
+    const { fetchImpl } = steamServing(pages as InventoryPage[]);
+
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      new InMemoryInventoryCache(),
+    ).getInventory(STEAM_ID);
+
+    expect(result.visibility).toBe('PUBLIC');
+  });
+});
+
+describe('the recorded real answers stay readable (T228)', () => {
+  async function read(answer: object) {
+    const { fetchImpl } = steamServing([answer as InventoryPage]);
+    const result = await new InventoryService(
+      new HttpInventoryFetcher({ fetchImpl }),
+      new InMemoryInventoryCache(),
+    ).getInventory(STEAM_ID);
+    if (result.visibility !== 'PUBLIC') throw new Error(`not read: ${result.error.message}`);
+    return result.inventory;
+  }
+
+  it('the empty CS2 inventory (200, total 0, no items — runbook §2, §9.2) is an empty inventory', async () => {
+    expect(await read({ total_inventory_count: 0, success: 1, rwgrsn: -2 })).toEqual({
+      items: [],
+      totalCount: 0,
+      tradeableCount: 0,
+    });
+  });
+
+  it('the recorded one-item capture, byte for byte, is a complete inventory', async () => {
+    const answer = JSON.parse(
+      readFileSync(
+        resolve(__dirname, '../../../Docs/INTEGRATION_RUNBOOKS/data/T122_owner_capture.json'),
+        'utf8',
+      ),
+    ) as object;
+
+    const inventory = await read(answer);
+
+    expect(inventory.totalCount).toBe(1);
+    expect(inventory.items[0].marketHashName).toBe('Tec-9 | Groundwater (Minimal Wear)');
   });
 });

@@ -167,6 +167,8 @@ public sealed record CancelInfoDto(
     string CancelledBy,
     string Reason,
     DateTime CancelledAt,
+    // T229 — true only once the refund is final on chain; RefundStatus says
+    // where it stands until then.
     bool PaymentRefunded,
     // WP2c — the status the transaction held when it was cancelled, so the
     // timeline can put its red X on the step the flow actually stopped at
@@ -177,7 +179,11 @@ public sealed record CancelInfoDto(
     // Transaction row — the transition is already recorded, so no column and no
     // migration are needed. Null when no history row is found (a pre-history
     // record); the client keeps its old behaviour in that case.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StatusAtCancellation);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StatusAtCancellation,
+    // T229 — the refund of the accepted payment, read from its BUYER_REFUND
+    // row: NOT_OPENED (no row: just cancelled, or blocked and waiting for an
+    // admin), PENDING, CONFIRMED, FAILED. Null when no payment was accepted.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefundStatus = null);
 
 /// <summary>Flag info block (07 §7.5 flagInfo).</summary>
 public sealed record FlagInfoDto(string FlagType, string Message);

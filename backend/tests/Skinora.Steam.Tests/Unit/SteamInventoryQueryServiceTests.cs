@@ -16,6 +16,7 @@ public sealed class SteamInventoryQueryServiceTests
     // the way to the controller, which answers 422 INVENTORY_NOT_FOUND; falling
     // into the default arm would turn it back into a retryable 503.
     [InlineData(SteamSidecarStatus.InventoryNotFound, GetInventoryStatus.InventoryNotFound)]
+    [InlineData(SteamSidecarStatus.InventoryIncomplete, GetInventoryStatus.InventoryIncomplete)]
     public async Task Maps_Each_Unreadable_Sidecar_Status_To_Its_Own_Listing_Status(
         SteamSidecarStatus sidecarStatus, GetInventoryStatus expected)
     {

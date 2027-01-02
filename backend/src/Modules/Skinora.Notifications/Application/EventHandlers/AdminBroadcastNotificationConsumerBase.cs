@@ -22,7 +22,8 @@ namespace Skinora.Notifications.Application.EventHandlers;
 /// — the event is marked processed once per consumer name, so a redelivered
 /// outbox row never double-notifies, even if the admin set changed between
 /// deliveries. When no admins are resolved the consumer logs a warning and
-/// no-ops (the alert is still in the audit trail / Loki logs).
+/// no-ops (the alert is still in the audit trail / Loki logs), and the resolver
+/// has raised the operator's alarm (T228).
 /// </remarks>
 public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
     : NotificationConsumerBase<TEvent>
@@ -96,6 +97,7 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
             {
                 UserId = adminUserId,
                 Type = template.Type,
+                TemplateKey = template.TemplateKey,
                 TransactionId = template.TransactionId,
                 FlagId = template.FlagId,
                 Parameters = template.Parameters,
@@ -118,9 +120,11 @@ public abstract class AdminBroadcastNotificationConsumerBase<TEvent>
 /// T172n — external channels not to deliver on (see
 /// <see cref="NotificationRequest.SuppressedChannels"/>); <c>null</c> = none.
 /// </param>
+/// <param name="TemplateKey">T228 — see <see cref="NotificationRequest.TemplateKey"/>.</param>
 public sealed record AdminNotificationTemplate(
     NotificationType Type,
     IReadOnlyDictionary<string, string> Parameters,
     Guid? TransactionId = null,
     Guid? FlagId = null,
-    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null);
+    IReadOnlyCollection<NotificationChannel>? SuppressedChannels = null,
+    string? TemplateKey = null);

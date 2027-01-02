@@ -25,7 +25,7 @@ export function MasakHelpSection() {
           <li>{tHelp("paymentWindow")}</li>
           <li>{tBuyer("dailyLimit")}</li>
           <li>{tBuyer("declare")}</li>
-          <li>{tMasak("entityDetails", operator)}</li>
+          {operator.operatorMode !== "unnamed" && <li>{tMasak("entityDetails", operator)}</li>}
           <li>{tBuyer("description")}</li>
           <li>{tHelp("refund")}</li>
         </ul>
