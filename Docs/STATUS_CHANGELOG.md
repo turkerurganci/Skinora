@@ -4,6 +4,8 @@
 
 ## Güncelleme geçmişi
 
+**Önceki güncelleme:** 2027-01-02 — T231 (⚠ PARA testi): P2P kolundaki doğrulamaların küçük notları; bağımsız doğrulama tur 2 ✓ PASS, #486 ile birleşti ([`T231_REPORT.md`](TASK_REPORTS/T231_REPORT.md)).
+
 **Önceki güncelleme:** 2027-01-01 — T228 (⚠ PARA): envanter okuyucusunun dar ve gevşek hâlleri, okunamayan satıcı uyarısı, eksik liste iletisi ve T227 doğrulama notları; doğrulaması bekliyor.
 
 **Önceki güncelleme:** 2027-01-01 — T229: log silme, ayar açıklaması, hukuk metinleri (kapalı), destek adresi, dar hâl yordamları, iade metni; yapım bitti, bağımsız doğrulama bekliyor ([`T229_REPORT.md`](TASK_REPORTS/T229_REPORT.md)). 2027-01-01 — T226 (⚠ PARA): sessiz duruşlar toparlanır ya da alarm çalar; doğrulama tur 1'in beş bulgusu düzeltildi, yeniden doğrulama bekliyor ([`T226_REPORT.md`](TASK_REPORTS/T226_REPORT.md)).

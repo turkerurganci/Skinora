@@ -322,8 +322,9 @@ public partial class FrozenTimeoutReleaseTests
     {
         await OpenMaintenanceAsync("STEAM_OUTAGE");
 
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            CloseMaintenanceAsync(new BeforeFirstSave(() => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"))));
+        Assert.Equal(
+            MaintenanceOperationStatus.SettingsChanged,
+            await CloseMaintenanceAsync(new BeforeFirstSave(() => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"))));
 
         Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
         Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));
@@ -350,7 +351,7 @@ public partial class FrozenTimeoutReleaseTests
         {
             var race = new LostRaceThenOtherAdmin(
                 () => TouchAsync(steam), () => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"));
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => CloseMaintenanceAsync(race));
+            Assert.Equal(MaintenanceOperationStatus.SettingsChanged, await CloseMaintenanceAsync(race));
 
             Assert.True(race.OtherAdminSaved);
             Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
@@ -361,8 +362,8 @@ public partial class FrozenTimeoutReleaseTests
         else
         {
             var race = new LostRaceThenOtherAdmin(() => TouchAsync(payment), () => CloseMaintenanceAsync());
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
-                () => OpenMaintenanceAsync("PLATFORM_MAINTENANCE", race));
+            Assert.Equal(
+                MaintenanceOperationStatus.SettingsChanged, await OpenMaintenanceAsync("PLATFORM_MAINTENANCE", race));
 
             Assert.True(race.OtherAdminSaved);
             Assert.Equal("false", await SettingAsync("platform.maintenance.active"));
@@ -385,18 +386,21 @@ public partial class FrozenTimeoutReleaseTests
             var transaction = await AddTransactionForAsync(PlatformComponents.Steam);
             await ProbeAsync(); // dondurur
 
-            var opening = Task.CompletedTask;
-            var closeError = await Record.ExceptionAsync(() => CloseMaintenanceAsync(new BeforeTransactionSave(async () =>
+            var opening = Task.FromResult(MaintenanceOperationStatus.Ok);
+            var closed = await CloseMaintenanceAsync(new BeforeTransactionSave(async () =>
             {
                 await TouchAsync(transaction);
                 // Ayar satırları kapatmanın elinde: öteki yönetici bekler, geri alınınca yarışır.
                 opening = Task.Run(() => OpenMaintenanceAsync("PLATFORM_MAINTENANCE"));
                 await Task.Delay(50);
-            }, times: 1)));
-            var openError = await Record.ExceptionAsync(() => opening);
+            }, times: 1));
+            var opened = await opening;
 
-            Assert.True(closeError is null || openError is null, $"{closeError} / {openError}");
-            if (openError is null)
+            // T229 — kaybeden yönetici sunucu hatası değil, nedenini görür.
+            MaintenanceOperationStatus[] answers = [closed, opened];
+            Assert.Contains(MaintenanceOperationStatus.Ok, answers);
+            Assert.All(answers, a => Assert.True(a is MaintenanceOperationStatus.Ok or MaintenanceOperationStatus.SettingsChanged, $"{a}"));
+            if (opened == MaintenanceOperationStatus.Ok)
             {
                 Assert.Equal("true", await SettingAsync("platform.maintenance.active"));
                 Assert.Equal("PLATFORM_MAINTENANCE", await SettingAsync("platform.maintenance.type"));

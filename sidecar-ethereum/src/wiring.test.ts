@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EthereumRpcClient } from './rpc/RpcClient.js';
 import { buildOutbound, buildServices, type OutboundConfig, type WiringConfig } from './wiring.js';
+import { journalAckAheadOfChain, journalBehindChain, nonceConflicts } from './metrics.js';
 import type { FeePriceSource } from './fee/FeeEstimationService.js';
 import { MAX_SIGNABLE_GAS_LIMIT } from './fee/feeMath.js';
 import type { EthUsdPriceSource } from './transfer/FeePolicy.js';
@@ -239,6 +240,28 @@ describe('outbound wiring — sends and the fee estimate share one ETH price ser
       .prices;
     return { ...built, estimatorPrices, sendPrices };
   }
+
+  /** T229 tur 2 bulgu 6 (⚠ PARA) — what the send alarms read, from the service `index.ts` starts. */
+  it('T229: the journal gauges publish nothing until the service knows, then each its own list', async () => {
+    const { transfers } = outbound();
+    const values = async () => [
+      (await journalBehindChain.get()).values.map((v) => v.value),
+      (await journalAckAheadOfChain.get()).values.map((v) => v.value),
+    ];
+    expect(await values()).toEqual([[], []]);
+
+    const account = { from: '0x1', chainNonce: 2, detectedAt: 0 };
+    vi.spyOn(transfers, 'journalBehindChain').mockReturnValue([{ ...account, journalNext: 1 }]);
+    expect(await values()).toEqual([[1], []]);
+    vi.spyOn(transfers, 'acknowledgementsAheadOfChain').mockReturnValue([
+      { ...account, acknowledged: 3 },
+      { ...account, acknowledged: 4 },
+    ]);
+    expect(await values()).toEqual([[1], [2]]);
+    vi.spyOn(transfers, 'nonceConflictCount').mockReturnValue(3);
+    expect((await nonceConflicts.get()).values[0].value).toBe(3);
+    vi.restoreAllMocks();
+  });
 
   it('T153 M33: the hot and the fuel wallet are both watched for their ETH floor, each with its own', () => {
     const hd = new EthereumHdWallet(`${'abandon '.repeat(11)}about`);

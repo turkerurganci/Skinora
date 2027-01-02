@@ -204,4 +204,15 @@ public class ReconciliationChunkRetryCompositionTests : IClassFixture<HangfireBy
             scope.ServiceProvider.GetRequiredService<IReconciliationService>());
         Assert.Equal(ReconciliationChunkRetryPolicy.Production, service.ChunkRetry);
     }
+
+    /// <summary>T229 — likewise the wait for a service that is not open yet.</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void Host_Waits_For_A_Service_That_Is_Not_Open_Yet()
+    {
+        using var scope = _services.CreateScope();
+        var service = Assert.IsType<ReconciliationService>(
+            scope.ServiceProvider.GetRequiredService<IReconciliationService>());
+        Assert.Equal(ReconciliationReadinessPolicy.Production, service.Readiness);
+    }
 }

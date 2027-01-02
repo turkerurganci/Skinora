@@ -149,7 +149,10 @@ export const solidBlockAgeSeconds = getOrCreateGauge({
   help: 'Seconds since the timestamp of the last solid TRON block read',
   collect() {
     const age = (globalThis as unknown as SolidAgeHolder)[SOLID_AGE_SOURCE]?.();
-    if (age !== null && age !== undefined) this.set(age);
+    // T229 (⚠ PARA) — not known = no series; remove(), not reset(): an unlabelled
+    // gauge's reset() publishes 0, which would resolve an open alarm after a restart.
+    if (age === null || age === undefined) this.remove();
+    else this.set(age);
   },
 });
 

@@ -16,4 +16,7 @@ public static class SettingsErrorCodes
 
     /// <summary>422 — key is env-sourced; change it in deployment config (07 §9.9).</summary>
     public const string SettingReadOnly = "SETTING_READ_ONLY";
+
+    /// <summary>409 — another admin saved the setting meanwhile; nothing was written (07 §9.9, §9.31).</summary>
+    public const string SettingChangedConcurrently = "SETTING_CHANGED_CONCURRENTLY";
 }

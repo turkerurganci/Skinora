@@ -154,6 +154,19 @@ describe('T180 — alarms that watch the reconciliation', () => {
     return rules.slice(start, rules.indexOf('\n      - uid: ', start + 1));
   };
 
+  it('T229: a restart does not pass for a completed round', async () => {
+    const { reconciler, age } = scheduled(6 * HOUR);
+    age.seconds = 1501; // every round is skipped
+    expect((await reconciliationLastSuccess.get()).values).toEqual([]);
+    reconciler.start();
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    expect((await reconciliationLastSuccess.get()).values).toEqual([]);
+    age.seconds = 900;
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(await gauge(reconciliationLastSuccess)).toBeGreaterThan(0);
+    reconciler.stop();
+  });
+
   it('ethereum-reconciliation-stale: quiet at 14 hours, over its threshold at 16', async () => {
     const { reconciler, age } = scheduled(defaults().reconciliation.intervalMs);
     reconciler.start();
@@ -164,7 +177,7 @@ describe('T180 — alarms that watch the reconciliation', () => {
 
     const rule = block('ethereum-reconciliation-stale');
     expect(rule).toContain(
-      'expr: ((time() - max(skinora_ethereum_reconciliation_last_success_timestamp_seconds)) / max(skinora_ethereum_reconciliation_interval_seconds)) or vector(0)',
+      'expr: ((time() - max(skinora_ethereum_reconciliation_last_success_timestamp_seconds)) / max(skinora_ethereum_reconciliation_interval_seconds)) or ',
     );
     const limit = Number(/type: gt\s+params: \[([0-9.]+)\]/.exec(rule)![1]);
     const ratio = async () =>

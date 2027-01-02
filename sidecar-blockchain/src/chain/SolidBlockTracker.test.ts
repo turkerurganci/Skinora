@@ -83,6 +83,32 @@ describe('SolidBlockTracker (T170 — tron-solid-block-stalled)', () => {
     expect(await gaugeValue(solidBlockAgeSeconds)).toBe(400);
   });
 
+  it('T229: after a restart the age has no series until a block is read or the threshold has passed', async () => {
+    let now = 1_800_000_000_000;
+    let fail = true;
+    const tracker = new SolidBlockTracker({
+      client: {
+        getNowSolidBlockHeader: async () => {
+          if (fail) throw new Error('ECONNREFUSED');
+          return { number: 10, timestampMs: now - 57_000 };
+        },
+      },
+      pollIntervalMs: 60_000,
+      stallThresholdSeconds: 300,
+      now: () => now,
+    });
+
+    // A 0 here would resolve an alarm that was open before the restart.
+    await tracker.pollOnce();
+    now += 300_000;
+    expect(await gaugeValue(solidBlockAgeSeconds)).toBeUndefined();
+    now += 1_000;
+    expect(await gaugeValue(solidBlockAgeSeconds)).toBe(301);
+    fail = false;
+    await tracker.pollOnce();
+    expect(await gaugeValue(solidBlockAgeSeconds)).toBe(57);
+  });
+
   it('does not step back to an older block from a lagging node', async () => {
     const answers = [
       { number: 100, timestampMs: 1_000_000 },

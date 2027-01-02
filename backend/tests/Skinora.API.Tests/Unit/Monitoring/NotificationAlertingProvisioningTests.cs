@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Prometheus;
 using Skinora.API.Monitoring;
 using Skinora.API.Services.HotWallet;
 using Skinora.Notifications.Application.EventHandlers;
@@ -85,6 +86,8 @@ public sealed class NotificationAlertingProvisioningTests
         "ethereum-quota-projection",
         "ethereum-quota-rejections",
         "reconciliation-run-too-long",
+        // T229 tur 1 bulgu 2 — a daily round that never ran
+        "reconciliation-overdue",
         // T223 — the self-rescheduling jobs, the outbox and Hangfire's schedulers (⚠ PARA)
         "job-chain-stopped",
         "outbox-not-draining",
@@ -121,6 +124,8 @@ public sealed class NotificationAlertingProvisioningTests
         // T172j — the watchdogs of the other rules' evaluation (warning channel)
         WatchdogRule,
         UnavailableWatchdogRule,
+        // T229 — a service the money rules read sends no metrics (warning channel)
+        DataMissingWatchdogRule,
     ];
 
     /// <summary>T172j — the watchdog of some rules failing (Grafana's failure counter).</summary>
@@ -133,6 +138,9 @@ public sealed class NotificationAlertingProvisioningTests
     /// </summary>
     public const string UnavailableWatchdogRule = "grafana-alerting-unavailable";
 
+    /// <summary>T229 — the watchdog of the data itself: Prometheus cannot read a service the money rules depend on.</summary>
+    public const string DataMissingWatchdogRule = "monitoring-data-missing";
+
     [Fact]
     public void EveryRule_IsClassified_AsMoneyOrNotMoney()
     {
@@ -143,7 +151,7 @@ public sealed class NotificationAlertingProvisioningTests
         Assert.Equal(all.Count, all.Distinct().Count());
         Assert.Empty(MoneyRules.Intersect(NonMoneyRules));
         Assert.Equal(all.ToHashSet(), MoneyRules.Concat(NonMoneyRules).ToHashSet());
-        Assert.Equal(47, MoneyRules.Length);
+        Assert.Equal(48, MoneyRules.Length);
     }
 
     [Theory]
@@ -300,8 +308,309 @@ public sealed class NotificationAlertingProvisioningTests
         var block = RuleBlock(uid);
         var expected = uid == UnavailableWatchdogRule ? "Alerting" : "KeepLast";
         Assert.Matches($@"\n {{8}}for: \S+\n {{8}}execErrState: {expected}\n", block);
-        // noDataState stays Grafana's default (the rules end in `or vector(…)`).
-        Assert.DoesNotContain("noDataState", block);
+        // T229 — no data: a money rule keeps its last state too (an open money
+        // alarm is not "resolved" by a service that stopped answering), the
+        // data watchdog counts it as missing. The others keep Grafana's default
+        // (DatasourceNoData, warning channel).
+        var noData = Regex.Match(block, @"\n {8}noDataState: (\S+)\n").Groups[1].Value;
+        Assert.Equal(MoneyRules.Contains(uid) ? "KeepLast" : uid == DataMissingWatchdogRule ? "Alerting" : "", noData);
+    }
+
+    // ---- T229 (backlog GrafanaSqliteLockFalseMoneyAlert, ⚠ PARA) — no data is not "healthy" ----
+
+    /// <summary>The scrape job that exports a money rule's series, by the series' prefix.</summary>
+    private static readonly Dictionary<string, string> JobOfPrefix = new()
+    {
+        ["skinora_backend_"] = "skinora-backend",
+        ["skinora_blockchain_"] = "skinora-blockchain-sidecar",
+        ["skinora_ethereum_"] = "skinora-ethereum-sidecar",
+    };
+
+    /// <summary>The series each scrape job says its process start with (the default metrics of its client library).</summary>
+    private static readonly Dictionary<string, string> ProcessStartOfJob = new()
+    {
+        ["skinora-backend"] = "process_start_time_seconds",
+        ["skinora-blockchain-sidecar"] = "skinora_blockchain_process_start_time_seconds",
+        ["skinora-ethereum-sidecar"] = "skinora_ethereum_process_start_time_seconds",
+    };
+
+    /// <summary>How long a service must have answered every scrape before "no such series" counts as healthy.</summary>
+    private const string SteadyWindow = "3m";
+
+    /// <summary>
+    /// The shortest window the answers are counted in: two lost samples are allowed,
+    /// and after Prometheus itself was away the count is reached only past
+    /// <see cref="SteadyWindow"/> (one good scrape is not three good minutes).
+    /// </summary>
+    private const string ShortestCountedWindow = "4m";
+
+    /// <summary>
+    /// Scale-free rules: missing samples do not shrink the value (a ratio, a quantile, a maximum),
+    /// so <see cref="ShortestCountedWindow"/> is enough for them.
+    /// </summary>
+    private static readonly string[] ScaleFreeRules =
+    [
+        "ethereum-rpc-provider-failing", // a ratio of two rates over the same window
+        "ethereum-rpc-latency-high", // a quantile
+        "job-scheduler-stalled", // the largest of the samples that are there
+    ];
+
+    /// <summary>
+    /// Rules with no healthy value of their own: the service publishes the series as
+    /// soon as it knows the value, so no series means "not known yet" (a restart).
+    /// </summary>
+    private static readonly string[] RulesWithoutADefault =
+    [
+        "blockchain-sidecar-down", // the scrape itself
+        "ethereum-finalized-stalled",
+        "tron-solid-block-stalled",
+        "ethereum-journal-behind-chain",
+        "ethereum-journal-ack-ahead-of-chain",
+        "ethereum-wallet-eth-low",
+        "ethereum-reconciliation-stale",
+        "reconciliation-run-too-long",
+        "blockchain-service-degraded",
+    ];
+
+    /// <summary>
+    /// Rules without a healthy value that have one instance per label, with the series
+    /// that lists the instances the service runs with. An instance not known yet beside
+    /// one that is would be resolved (Grafana: MissingSeries), so each holds its last
+    /// known value while it is listed.
+    /// </summary>
+    private static readonly Dictionary<string, string> InstanceListOfRule = new()
+    {
+        ["blockchain-service-degraded"] = PlatformHealthMetrics.BlockchainServiceProbed.Name,
+        ["ethereum-wallet-eth-low"] = "skinora_ethereum_wallet_eth_floor",
+    };
+
+    private static TimeSpan ScrapeInterval() =>
+        Duration(Regex.Match(ReadRepo("infra", "prometheus", "prometheus.yml"), @"\n {2}scrape_interval: ([0-9smh]+)\n").Groups[1].Value);
+
+    /// <summary>The scrapes that must have been answered in the window: all but two of the shortest one, 95% of a longer one.</summary>
+    private static int AnswersIn(string window)
+    {
+        var scrapes = Duration(window) / ScrapeInterval();
+        return window == ShortestCountedWindow ? (int)scrapes - 2 : (int)Math.Ceiling(0.95 * scrapes);
+    }
+
+    /// <summary>
+    /// The service answered every scrape for three minutes, answered enough of them in the
+    /// window, and its process is that old: a quick restart misses no scrape, and what the new
+    /// process has not published yet would count as healthy (tur 2 bulgu 2).
+    /// </summary>
+    private static string Readable(string job, string window) =>
+        $"(min_over_time(up{{job=\"{job}\"}}[{SteadyWindow}]) == 1 and sum_over_time(up{{job=\"{job}\"}}[{window}]) >= {AnswersIn(window)}"
+        + $" and time() - {ProcessStartOfJob[job]}{{job=\"{job}\"}} > {Duration(SteadyWindow).TotalSeconds})";
+
+    /// <summary>
+    /// The instances seen while the value itself has none (a ratio of 0/0, a series the restarted
+    /// service has not made yet): they read healthy, or the carry below would bring back their
+    /// last bad answer for a day (tur 2 bulgu 3).
+    /// </summary>
+    private static string KnownInstances(string value)
+    {
+        var aggregation = Regex.Match(value, @"\b(sum|max) by \(([a-z_, ]+)\)");
+        var metric = Regex.Match(value, @"\bskinora_\w+");
+        Assert.True(aggregation.Success && metric.Success, $"no instance to keep: {value}");
+        return $"0 * last_over_time(({aggregation.Value} ({metric.Value}))[1d:1m])";
+    }
+
+    /// <summary>
+    /// The value an outage may carry on: one that had already lasted the rule's `for` — a
+    /// pending alarm is not started by it — and, for a window, one that outlived the window.
+    /// </summary>
+    private static string CarriedAnswer(string uid, string answer, string window)
+    {
+        var pending = Duration(Regex.Match(RuleBlock(uid), @"\n {8}for: ([0-9smh]+)\n").Groups[1].Value);
+        if (pending == TimeSpan.Zero) return $"({answer})";
+        var minute = TimeSpan.FromMinutes(1);
+        var held = new[] { pending - minute, Duration(window) + minute }.Max();
+        return $"(min_over_time(({answer})[{held.TotalMinutes}m:1m]) and ({answer}))";
+    }
+
+    /// <summary>
+    /// The windows of the functions whose value changes while samples are missing:
+    /// every range function but <c>last_over_time</c> (and the scrape's own).
+    /// </summary>
+    private static List<string> LossyWindows(string expression) =>
+        Regex.Matches(expression, @"\b(rate|irate|increase|delta|idelta|deriv|changes|resets|predict_linear|holt_winters|[a-z]+_over_time)\(([^()]*)\[([0-9smhdw]+)(:[0-9smhdw]*)?\]")
+            .Where(m => m.Groups[1].Value != "last_over_time" && !m.Groups[2].Value.StartsWith("up{", StringComparison.Ordinal))
+            .Select(m => m.Groups[3].Value)
+            .Distinct()
+            .ToList();
+
+    /// <summary>What is left outside every parenthesis: empty or one aggregation, so `or` / `and` / `>` after it apply to all of it.</summary>
+    private static string OutsideParentheses(string expression)
+    {
+        for (string previous = ""; previous != expression;)
+        {
+            previous = expression;
+            expression = Regex.Replace(expression, @"\([^()]*\)", "");
+        }
+        return expression.Trim();
+    }
+
+    private static string Expression(string uid) =>
+        Regex.Match(RuleBlock(uid), @"\n {14}expr: ([^|\n][^\n]*)\n").Groups[1].Value;
+
+    /// <summary>The one scrape job a money rule reads. Two would lose half of its instances when one service stops.</summary>
+    private static string JobReadBy(string uid)
+    {
+        var expression = Expression(uid);
+        var jobs = Regex.Matches(expression, @"\bskinora_[a-z]+_")
+            .Select(m => JobOfPrefix.TryGetValue(m.Value, out var job) ? job : $"unknown prefix {m.Value}")
+            .Concat(Regex.Matches(expression, @"\bup\{job=""([^""]+)""\}").Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+        Assert.True(jobs.Count == 1, $"{uid} reads {jobs.Count} scrape jobs ({string.Join(", ", jobs)})");
+        return jobs[0];
+    }
+
+    /// <summary>
+    /// `X or vector(0)` read a service that does not answer as "healthy": the
+    /// series go, the 0 stays, and an open money alarm was sent as "ÇÖZÜLDÜ"
+    /// (measured on 11.3.0, T229B_REPORT). The healthy value is allowed only
+    /// while that service is readable; otherwise the query is empty and
+    /// noDataState: KeepLast holds the state.
+    /// Tur 1 bulgu 1 — the value itself lies too when it is summed over a window:
+    /// with samples missing it sinks under the threshold although the series is
+    /// still there. So a value under the threshold needs a readable window as
+    /// well, and one above it is never held back.
+    /// Tur 2 bulgu 2 and 3 — nor is a service that started a moment ago healthy, and what an
+    /// outage carries on may keep an open alarm open but never start one.
+    /// The four shapes are explained at the top of rules.yml.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MoneyRuleIds))]
+    public void MoneyRule_IsHealthyOnlyOnDataItCouldRead(string uid)
+    {
+        var expression = Expression(uid);
+        var block = RuleBlock(uid);
+        var job = JobReadBy(uid);
+        var windows = LossyWindows(expression);
+        var eachInstanceOnItsOwn = false;
+
+        if (RulesWithoutADefault.Contains(uid))
+        {
+            Assert.DoesNotContain("vector(", expression);
+            Assert.Empty(windows);
+            Assert.Equal(expression.Contains(" by (", StringComparison.Ordinal), InstanceListOfRule.ContainsKey(uid));
+            if (InstanceListOfRule.TryGetValue(uid, out var listed))
+            {
+                // Every value is the last one known, and only for what the running service lists.
+                Assert.Equal(1, Regex.Matches(expression, @"\bskinora_\w+\[1d\]").Count);
+                Assert.Equal(1, Regex.Matches(expression, $@"\b{listed}\b(?!\[)").Count);
+                Assert.Equal(2, Regex.Matches(expression, @"\bskinora_\w+").Count);
+                Assert.DoesNotContain(" or ", expression);
+            }
+        }
+        else if (windows.Count == 0)
+        {
+            var parts = Regex.Match(expression, @"^(.+) or (vector\([0-9e]+\)) and on\(\) (\(min_over_time.+)$");
+            Assert.True(parts.Success, $"{uid}: {expression}");
+            Assert.Equal(Readable(job, ShortestCountedWindow), parts.Groups[3].Value);
+            Assert.Matches(@"^(\w+( by)?)?$", OutsideParentheses(parts.Groups[1].Value.Split(" > max(")[0]));
+        }
+        else
+        {
+            var threshold = Regex.Match(block, @"type: gt\s+params: \[([0-9.]+)\]").Groups[1].Value;
+            Assert.True(threshold.Length > 0, $"{uid}: only an alarm above its threshold is safe against a shrinking value");
+            var value = Regex.Match(expression, $@"^(.+?) > {Regex.Escape(threshold)} or \(").Groups[1].Value;
+            Assert.True(value.Length > 0, $"{uid}: a value above the threshold must not wait for the window: {expression}");
+            Assert.Matches(@"^(\w+( by)?)?$", OutsideParentheses(value));
+
+            var window = ScaleFreeRules.Contains(uid) ? ShortestCountedWindow : windows.MaxBy(Duration)!;
+            var readable = Readable(job, window);
+            // One instance, unless the outermost aggregation keeps labels.
+            eachInstanceOnItsOwn = !Regex.IsMatch(value, @"^\(*(sum|max|min|histogram_quantile)\(");
+            // KeepLast holds a rule only when nothing comes back: an instance
+            // that is silent beside another keeps its last answer in the query.
+            var answer = eachInstanceOnItsOwn
+                ? $"{value} > {threshold} or ({value} >= 0 or {KnownInstances(value)} or vector(0)) and on() {readable}"
+                : "";
+            Assert.Equal(
+                eachInstanceOnItsOwn
+                    ? $"{answer} or last_over_time({CarriedAnswer(uid, answer, windows.MaxBy(Duration)!)}[1d:1m]) unless on() {readable}"
+                    : $"{value} > {threshold} or ({value} or vector(0)) and on() {readable}",
+                expression);
+        }
+
+        Assert.Matches(@"type: threshold\s+expression: A\n", block);
+    }
+
+    /// <summary>
+    /// The process start the rules read is really exported: with the name wrong no money rule
+    /// would ever be healthy. (The services' own are checked in their alertRuleWiring tests.)
+    /// </summary>
+    [Fact]
+    public async Task ProcessStart_IsExportedByTheBackend()
+    {
+        using var stream = new MemoryStream();
+        await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(stream);
+        Assert.Matches(
+            $@"(?m)^{ProcessStartOfJob["skinora-backend"]} [1-9]",
+            System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+    }
+
+    /// <summary>The class the test above looks for is the one it was written for: these rules sum over a window.</summary>
+    [Fact]
+    public void RulesThatSumOverAWindow_AreTheKnownOnes()
+    {
+        Assert.Equal(
+            new[]
+            {
+                "ethereum-deposit-balance-mismatch", "ethereum-deposit-native-eth", "ethereum-deposit-refund-limit-refused",
+                "ethereum-gas-estimate-abnormal", "ethereum-monitor-scan-failing", "ethereum-quota-projection",
+                "ethereum-quota-rejections", "ethereum-rpc-latency-high", "ethereum-rpc-provider-failing",
+                "ethereum-transfer-status-unverified", "ethereum-webhook-signature-refused", "gas-fee-fallback-charged",
+                "job-scheduler-stalled", "tron-api-errors-high", "tron-deposit-refund-limit-refused",
+                "tron-energy-delegation-stranded", "tron-incoming-transfer-held", "tron-quota-projection", "tron-quota-rejections",
+            },
+            MoneyRules.Where(uid => LossyWindows(Expression(uid)).Count > 0).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// What KeepLast hides, this rule says: every service a money rule reads is
+    /// watched, under the same window the money rules use, on the warning
+    /// channel. A short outage (a restart, one lost scrape) sends nothing.
+    /// </summary>
+    [Fact]
+    public void DataMissingWatchdog_CoversEveryServiceTheMoneyRulesRead_AfterTheOwnersSixMinutes()
+    {
+        var block = RuleBlock(DataMissingWatchdogRule);
+        var expression = Expression(DataMissingWatchdogRule);
+
+        foreach (var job in MoneyRules.Select(JobReadBy).Distinct())
+        {
+            // Scrapes that fail, and a job that is gone from prometheus.yml.
+            Assert.Contains(
+                $"min_over_time(up{{job=\"{job}\"}}[{SteadyWindow}]) * (sum_over_time(up{{job=\"{job}\"}}[{ShortestCountedWindow}]) >= bool {AnswersIn(ShortestCountedWindow)}) < bool 1",
+                expression);
+            Assert.Contains($"absent_over_time(up{{job=\"{job}\"}}[{SteadyWindow}])", expression);
+        }
+        // The Ethereum service is optional (compose profile): watched once the
+        // backend probes it.
+        Assert.EndsWith(
+            $" and on() last_over_time({PlatformHealthMetrics.BlockchainServiceDegraded.Name}{{network=\"ETHEREUM\"}}[1d])",
+            expression);
+
+        Assert.Matches(@"type: gt\s+params: \[0\]", block);
+        Assert.Equal(new[] { "telegram-warning" }, Route(RuleLabels(DataMissingWatchdogRule)));
+        Assert.Equal("İzleme Verisi Gelmiyor", RuleLabels(DataMissingWatchdogRule)["alertname"]);
+        Assert.Contains("{{ .Labels.job }}", Regex.Match(block, @"\n {10}summary: ([^\n]+)\n").Groups[1].Value);
+        Assert.Contains("DEPLOY_RUNBOOK §P.4", block);
+
+        // One lost scrape keeps the value at 1 for the window, so an outage
+        // shorter than `for` − window never pages.
+        var group = GroupIntervalOf(Read("rules.yml"), DataMissingWatchdogRule);
+        var pending = PendingSpan(block, group);
+        var window = Duration(SteadyWindow);
+        Assert.True(pending - window >= OwnersUnbrokenFailure, $"an outage of {pending - window} pages");
+        var groupWait = Duration(Regex.Match(Read("policies.yml"), @"\n {4}group_wait: ([0-9smh]+)\n").Groups[1].Value);
+        Assert.True(
+            TimeSpan.FromSeconds(15) + group + pending + groupWait <= LongestDelayOfALastingFailure,
+            "a lasting outage is heard too late");
     }
 
     [Fact]
@@ -853,9 +1162,42 @@ public sealed class NotificationAlertingProvisioningTests
             l => l.Single() == PlatformComponents.Steam);
 
         var block = RuleBlock("blockchain-service-degraded");
-        Assert.Contains($"max by (network) ({PlatformHealthMetrics.BlockchainServiceDegraded.Name}) or vector(0)", block);
+        Assert.Contains(DegradedExpression, block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
         Assert.Contains("severity: critical", block);
+    }
+
+    /// <summary>The network's last known state, for the networks this backend probes.</summary>
+    private static readonly string DegradedExpression =
+        $"expr: max by (network) (last_over_time({PlatformHealthMetrics.BlockchainServiceDegraded.Name}[1d]))"
+        + $" and on (network) {PlatformHealthMetrics.BlockchainServiceProbed.Name}\n";
+
+    /// <summary>
+    /// T229 tur 2 bulgu 2 (⚠ PARA) — the failure count starts again with the backend: the 0 published
+    /// until the third failure resolved the open alarm of a network that was still down.
+    /// </summary>
+    [Fact]
+    public void BlockchainServiceDegraded_SaysNothing_UntilTheProbeKnows()
+    {
+        var degraded = PlatformHealthMetrics.BlockchainServiceDegraded;
+        var probed = PlatformHealthMetrics.BlockchainServiceProbed;
+        foreach (var gauge in new[] { degraded, probed })
+        {
+            foreach (var labels in gauge.GetAllLabelValues().ToList()) gauge.RemoveLabelled(labels);
+        }
+
+        PlatformHealthMetrics.Publish(PlatformComponents.BlockchainTron, healthy: false, inOutage: false);
+        Assert.Empty(degraded.GetAllLabelValues()); // one failed probe: neither healthy nor an outage
+        Assert.Equal(["TRON"], Assert.Single(probed.GetAllLabelValues())); // a network that is not probed is not listed
+        Assert.Equal(1, probed.WithLabels("TRON").Value);
+
+        PlatformHealthMetrics.Publish(PlatformComponents.BlockchainTron, healthy: false, inOutage: true);
+        Assert.Equal(1, degraded.WithLabels("TRON").Value);
+
+        PlatformHealthMetrics.Publish(PlatformComponents.BlockchainTron, healthy: true, inOutage: false);
+        Assert.Equal(0, degraded.WithLabels("TRON").Value);
+        PlatformHealthMetrics.Publish(PlatformComponents.BlockchainTron, healthy: false, inOutage: false);
+        Assert.Equal(0, degraded.WithLabels("TRON").Value); // one failure after a healthy probe changes nothing
     }
 
     [Theory]
@@ -1013,7 +1355,7 @@ public sealed class NotificationAlertingProvisioningTests
         // resolves when the probe sees the service healthy again — the
         // RECOVERED notice's counterpart is Grafana's "ÇÖZÜLDÜ".
         var block = RuleBlock("blockchain-service-degraded");
-        Assert.Contains($"expr: max by (network) ({PlatformHealthMetrics.BlockchainServiceDegraded.Name}) or vector(0)", block);
+        Assert.Contains(DegradedExpression, block);
         Assert.Matches(@"type: gt\s+params: \[0\]", block);
         Assert.Contains("\n        for: 0s\n", block);
         Assert.Equal(new[] { "money-alarm" }, Route(RuleLabels("blockchain-service-degraded")));

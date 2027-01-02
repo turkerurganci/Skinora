@@ -335,7 +335,13 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
             _logger.LogWarning(ex,
                 "Blockchain sidecar balances request failed (addressCount={Count})",
                 addresses.Count);
-            return BlockchainSidecarBalancesResult.Unavailable;
+            // T229 — the container is not there yet, or does not listen yet.
+            return ex is HttpRequestException
+            {
+                HttpRequestError: HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError
+            }
+                ? BlockchainSidecarBalancesResult.NotReady
+                : BlockchainSidecarBalancesResult.Unavailable;
         }
 
         using (response)
@@ -354,7 +360,9 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
                 _logger.LogWarning(
                     "Blockchain sidecar balances returned {StatusCode} (addressCount={Count})",
                     (int)response.StatusCode, addresses.Count);
-                return BlockchainSidecarBalancesResult.Unavailable;
+                return await IsFirstFinalBlockUnreadAsync(response, cancellationToken)
+                    ? BlockchainSidecarBalancesResult.NotReady
+                    : BlockchainSidecarBalancesResult.Unavailable;
             }
 
             BalancesResponse? payload;
@@ -389,6 +397,28 @@ public sealed class HttpBlockchainSidecarClient : IBlockchainSidecarClient
 
             return new BlockchainSidecarBalancesResult(
                 BlockchainSidecarStatus.Success, payload.BlockNumber, rows);
+        }
+    }
+
+    /// <summary>
+    /// T229 — the Ethereum service listens before it has read its first finalized
+    /// block and says so (its <c>balancesHandler.ts</c>). <c>FINALIZED_STALE</c> is a real stop.
+    /// </summary>
+    private static async Task<bool> IsFirstFinalBlockUnreadAsync(
+        HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode != HttpStatusCode.BadGateway) return false;
+        try
+        {
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            return body.RootElement.ValueKind == JsonValueKind.Object
+                && body.RootElement.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.String
+                && error.GetString() == "FINALIZED_UNKNOWN";
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException or TaskCanceledException)
+        {
+            return false;
         }
     }
 

@@ -399,6 +399,11 @@ public sealed class AdminController : ControllerBase
                 "sidecar, then restart both.",
                 traceId: HttpContext.TraceIdentifier)),
 
+            UpdateSettingOutcome.ChangedConcurrently changed => Conflict(ApiResponse<object>.Fail(
+                SettingsErrorCodes.SettingChangedConcurrently,
+                $"Setting '{changed.Key}' was changed by another admin at the same time; nothing was saved.",
+                traceId: HttpContext.TraceIdentifier)),
+
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
     }

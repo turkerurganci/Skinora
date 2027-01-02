@@ -878,6 +878,7 @@
     "operationalNote": "04 §8.6'da listelenmeyen, çalışma zamanı/operasyonel ayarlar.",
     "saved": "Parametre güncellendi.",
     "saveError": "Parametre kaydedilemedi. Değeri kontrol edip tekrar deneyin.",
+    "changedConcurrently": "Bu ayarı aynı anda başka bir yönetici değiştirdi, sizin değişikliğiniz kaydedilmedi. Şu anki değer: {value}. Hâlâ gerekiyorsa yeniden kaydedin.",
     "managedByEnv": "Sunucu yapılandırmasında",
     "edit": "Düzenle",
     "save": "Kaydet",

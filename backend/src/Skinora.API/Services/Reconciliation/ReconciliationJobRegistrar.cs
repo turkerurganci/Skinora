@@ -1,7 +1,9 @@
+using Cronos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Skinora.API.Monitoring;
 using Skinora.Platform.Domain.Entities;
 using Skinora.Shared.BackgroundJobs;
 using Skinora.Shared.Persistence;
@@ -74,11 +76,35 @@ public sealed class ReconciliationJobRegistrar : IHostedService, ICronJobReconfi
         RegisterRecurring(scheduler, cronExpression);
     }
 
-    private static void RegisterRecurring(IBackgroundJobScheduler scheduler, string cron) =>
+    private static void RegisterRecurring(IBackgroundJobScheduler scheduler, string cron)
+    {
         scheduler.AddOrUpdateRecurring<ReconciliationJob>(
             ReconciliationJob.RecurringJobId,
             job => job.Execute(),
             cron);
+        PrometheusReconciliationRunObserver.ScheduleGap.Set(LongestGap(cron, DateTime.UtcNow).TotalSeconds);
+    }
+
+    /// <summary>
+    /// T229 — the longest time between two of the schedule's next hundred rounds:
+    /// what the <c>reconciliation-overdue</c> alarm allows before it counts a round
+    /// as missed. A schedule that never comes is held to the daily one.
+    /// </summary>
+    public static TimeSpan LongestGap(string cron, DateTime utcNow)
+    {
+        // Same reading as Hangfire: five fields, or six with seconds.
+        var fields = cron.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).Length;
+        var schedule = CronExpression.Parse(cron, fields == 6 ? CronFormat.IncludeSeconds : CronFormat.Standard);
+        var longest = TimeSpan.Zero;
+        var previous = schedule.GetNextOccurrence(utcNow);
+        for (var round = 0; round < 100 && previous is { } from; round++)
+        {
+            var next = schedule.GetNextOccurrence(from);
+            if (next - from > longest) longest = next.Value - from;
+            previous = next;
+        }
+        return longest > TimeSpan.Zero ? longest : TimeSpan.FromDays(1);
+    }
 
     private static async Task<string> ReadCronAsync(
         AppDbContext db, CancellationToken cancellationToken)
