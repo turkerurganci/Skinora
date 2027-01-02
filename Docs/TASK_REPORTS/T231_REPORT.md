@@ -21,6 +21,7 @@ T229 ve T228 doğrulamalarının küçük notları ve bir zamana bağlı test. P
 | 11. Etkin yönetici yokken genel hata | | Yalnız backlog: `EscalateWithoutActiveAdminSaysGenericError` ⚪ |
 | 12. Düzenli iş testi | Düşünce nedeni görünmüyordu | İletide işin kaydı, bütün koşuları, sunucular, kuyruk ve bekçinin gördükleri. 90 saniye ve beklentiler aynı |
 | 13. Runbook §R.1 | | İş kuyruktan alınırken bağlantı koparsa ne olur |
+| 14. #485'in notları | Düzenli işlerin kuyruğunu ve saatini hiçbir test sabitlemiyordu | `RecurringJobRegistrationTests`: iş `default` kuyruğuna düşer, saat UTC. İki eski yorum ve 09 §13.7 örneği güncel; `JobFilterListReadDuringInstall` ⚪ |
 
 ## Seçimler
 
@@ -94,6 +95,9 @@ Her biri tek başına uygulandı ve geri alındı.
 | İptal sayfası bütün iadeleri sayar | 2 / 73 |
 | Zaman aşımı "hiç ulaşmadı" sayılır | 1 / 3 |
 | Her çakışma "durum değişti" sayılır | 2 / 6 |
+| Düzenli iş başka kuyruğa yazılır (iki ayrı yoldan) | ikisinde de 1 / 0 |
+| Düzenli iş İstanbul saatiyle yazılır | 1 / 0 |
+| Kayıt yine statik `RecurringJob` ile yapılır | 1 / 0 |
 | Kabul ve iptal çakışmayı yakalamaz (eski kod) | iki yarış testi düştü |
 | Sayfa rozete iadenin hâlini vermez | 12 / 4 |
 | Bilgi yoksa rozet "iade edildi" der | 4 / 12 |
@@ -107,13 +111,19 @@ Her biri tek başına uygulandı ve geri alındı.
 
 | Küme | Sonuç | Nerede |
 |---|---|---|
-@@TESTS@@
-| Ön yüz: hukuk, katalog, rozet, işlem sayfası klasörleri | 431 / 431 | yerel |
+| Arka uç birim testlerin tamamı (CI süzgeci; 11 derleme) | 3675 / 3675 | yerel |
+| Kabul, iptal ve işlem ayrıntısı sınıfları (veritabanı) | 181 / 181 | yerel |
+| `DroppedSweepProcedureTests` · `PostCancelRearmTests` (ayrıntı sınıfıyla) | 7 / 7 · 91 / 91 | yerel |
+| `RecurringJobRescueTests` + `SelfReschedulingChainTests` | 42 / 42 | yerel |
+| Madde 14 (#485 yerelde geçici birleştirilerek): yeni test + `ShortPeriodJobTests` · `AuthSteamEndpointTests` + `RecurringJobRescueTests` | 6 / 6 · 35 / 35 | yerel |
+| `dotnet format` | temiz | yerel |
+| Ön yüzün tamamı | 1010 geçti, 1 atlandı (tabanda da atlanan) | yerel |
 | Ön yüz tip, lint, biçim, dil kataloğu | temiz | yerel |
 | Değişmeyen entegrasyon sınıfları | CI'a bırakıldı | CI |
 
 ## Bilinen sınırlar
 
+- **`RecurringJobRegistrationTests` #485 olmadan düşer** (o dala kadar kayıt statik sınıftan geçiyordu). Dal #485'i içermez; PR'ın CI'ı tabanla birleşik koştuğu için içerir.
 - Destek adresi testi yalnız `frontend/src` ve `backend/src` altındaki metin dosyalarına bakar; parçalanarak yazılan adresi göremez.
 - `04_UI_SPECS` v4.45 ve `plan/11_F9.md` v1.51: `plan/11_F9.md` v1.50, açık duran #484'ündür.
 - Açık ödeme sorunları panelde görünmez ve devredilemez; runbook'taki yol sorgu ve elden devirdir. Sorgu sunucuda denenmedi.
