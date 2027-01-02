@@ -1,7 +1,6 @@
 using Hangfire;
 using Hangfire.AspNetCore;
 using Hangfire.Common;
-using Hangfire.Logging;
 using Hangfire.Server;
 using Hangfire.SqlServer;
 using Hangfire.States;
@@ -12,7 +11,6 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Skinora.API.BackgroundJobs;
@@ -55,9 +53,8 @@ public sealed class JobChainHost : IAsyncDisposable
         JobChainKeeperOptions? keeperOptions = null,
         TimeSpan? queuePollInterval = null)
     {
-        // Hangfire's log provider is a static; whatever an earlier test's host left there may be disposed.
-        LogProvider.SetCurrentLogProvider(new AspNetCoreLogProvider(NullLoggerFactory.Instance));
-        JobChainFilter.Register(); // AddHangfireModule does this in the real host
+        // AddHangfireModule does this in the real host.
+        HangfireModule.InstallJobFilters(GlobalJobFilters.Filters, new HangfireOptions().DefaultRetryAttempts);
         _database = database;
         _storage = new SqlServerStorage(database, new SqlServerStorageOptions
         {
@@ -82,6 +79,7 @@ public sealed class JobChainHost : IAsyncDisposable
         services.AddSingleton<IDistributedLockProvider>(new SqlDistributedSynchronizationProvider(database));
         services.AddSingleton<JobStorage>(_storage);
         services.AddSingleton<IBackgroundJobClient>(Client);
+        services.AddSingleton<IRecurringJobManager>(new RecurringJobManager(_storage, _filters));
         services.AddScoped<IBackgroundJobScheduler, HangfireBackgroundJobScheduler>();
 
         services.AddSingleton(Options.Create(new OutboxOptions { PollingIntervalSeconds = 1 }));
@@ -247,21 +245,30 @@ public sealed class JobChainHost : IAsyncDisposable
             $"{jobType.Name} did not settle on one chain",
             () => HistoryAsync(jobType));
 
-    /// <summary>The newest links of a chain with every state they went through, for a failure message.</summary>
+    /// <summary>
+    /// The newest links of a chain with every state they went through, for a failure
+    /// message. Links that are still live are listed however old they are: one that a
+    /// worker fetched and lost waits behind hundreds of finished ones.
+    /// </summary>
     public async Task<string> HistoryAsync(Type jobType)
     {
         const string sql = """
-            SELECT TOP 30 j.Id,
+            SELECT j.Id,
                 (SELECT p.Value FROM [HangFire].[JobParameter] p WHERE p.JobId = j.Id AND p.Name = @generation),
                 (SELECT STRING_AGG(CONCAT(CONVERT(varchar(12), s.CreatedAt, 114), ' ', s.Name, ' ' + LEFT(s.Reason, 60),
                         CASE WHEN s.Name = 'Failed' THEN ' ' + LEFT(JSON_VALUE(s.Data, '$.ExceptionMessage'), 200) END), ' > ')
-                    WITHIN GROUP (ORDER BY s.Id) FROM [HangFire].[State] s WHERE s.JobId = j.Id)
-            FROM [HangFire].[Job] j WHERE j.InvocationData LIKE @type ORDER BY j.Id DESC
+                    WITHIN GROUP (ORDER BY s.Id) FROM [HangFire].[State] s WHERE s.JobId = j.Id),
+                (SELECT ' (fetched ' + CONVERT(varchar(12), MAX(q.FetchedAt), 114) + ')'
+                    FROM [HangFire].[JobQueue] q WHERE q.JobId = j.Id)
+            FROM [HangFire].[Job] j
+            WHERE j.InvocationData LIKE @type AND (j.StateName IN ('Scheduled', 'Enqueued', 'Processing')
+                OR j.Id IN (SELECT TOP 30 n.Id FROM [HangFire].[Job] n WHERE n.InvocationData LIKE @type ORDER BY n.Id DESC))
+            ORDER BY j.Id DESC
             """;
         var links = await ReadAsync(
             sql,
             [("@generation", JobChainFilter.GenerationParameter), ("@type", $"%{jobType.FullName}%")],
-            reader => $"\n  link {reader[0]}, generation {reader[1]}: {reader[2]}");
+            reader => $"\n  link {reader[0]}, generation {reader[1]}: {reader[2]}{reader[3]}");
         return string.Concat(links);
     }
 
